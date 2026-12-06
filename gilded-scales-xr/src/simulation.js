@@ -1,26 +1,36 @@
-// Gilded Scales XR — Core Alchemy Card Roguelike Simulation, Physics Brass Scales & 3D Board Director
-// Implements:
-// - Articulated physics spring-damped bronze scales (beam_arm rotation + counter-rotated level hanging pan_left/pan_right)
-// - Parabolic 24K gold weights slamming into scale pans with metal clangs & impulse sway
-// - 5-card fan hand with 1.32x hover elevation, click/key select + double-tap smart-slot placement
-// - 4x4 alchemy board with 3D construct figurines (token_golem.glb) & enemy clockwork automatons (token_enemy.glb)
-// - Step-by-step Balatro-style multiplier combo explosion + 3-Master Roguelike progression + 3D Reward Draft cards
+// Gilded Scales V2 Flagship — Pure Alchemical Balatro Simulation, Clockwork Arbiter & Physical Ritual Table
+// Features:
+// - Floating Clockwork Astrologer Mask with real-time 6DoF eye tracking (eye_left, eye_right) & counter-rotating halos
+// - Articulated Brass Scales: Boss Obsidian Counterweight crushed by parabolic 24K gold ingots
+// - 4-Slot Back Shelf mounting distinct 3D Relic Statuettes (3D Jokers) that leap & flash in domino Balatro combos
+// - 7-Card 6DoF Parallax Foil Hand supporting true drag-to-slot, drag-to-brazier burn, double-tap & 1-7 hotkeys
+// - Occult Brazier Urn (discard/burn), Crimson Blood-Amber Wager (+25% target -> draw 2 & final x2), Brass Bell settle
+// - Ante 1-3 Occult Boss Blinds (incl. physical curse_chain.glb locking Slot #4) + Workshop + Endless Ante 4+
 // - 100% idempotent hydrateFromState() across app.worlds.reload()
 
 import {
   ALCHEMY_PALETTE,
-  BASE_MAX_AETHER,
+  ALL_RELIC_IDS,
+  BASE_DISCARDS_PER_ANTE,
+  BASE_HANDS_PER_ANTE,
   BELL_POS,
-  CARD_DEFS,
-  ENEMY_ROW_Z,
+  BLOOD_PACT_POS,
+  BRAZIER_POS,
+  COATINGS,
   LANE_XS,
-  MASTERS,
+  MASK_POS,
   MAX_HAND_SIZE,
-  PLAYER_ROW_Z,
-  REWARD_POOL,
+  MAX_RELIC_SLOTS,
+  PLAY_ROW_Z,
+  RELIC_DEFS,
+  RELIC_XS,
+  RELIC_Y,
+  RELIC_Z,
   SCALES_POS,
-  SCALE_WIN_THRESHOLD,
+  SUITS,
+  getAnteConfig,
 } from "./config.js";
+import { buildComboPlan, evaluateFormula } from "./alchemical_poker.js";
 import {
   createComboBanner,
   createFloatingBadge,
@@ -52,16 +62,51 @@ export function createSimulation({
   onStateChange,
 }) {
   // ============================================================================
-  // 1. MOUNT ARTICULATED BRASS SCALES & ALCHEMY BELL ON TABLE DAISES
+  // 1. FLOATING CLOCKWORK ASTROLOGER MASK (The Arbiter) — Live 6DoF Eye Tracking!
+  // ============================================================================
+  const maskGroup = new THREE.Group();
+  maskGroup.name = "arbiter-mask-group";
+  maskGroup.position.set(MASK_POS[0], MASK_POS[1], MASK_POS[2]);
+  stageLogical.add(maskGroup);
+
+  const maskModel = templates.arbiter_mask.clone(true);
+  maskModel.name = "arbiter-mask-model";
+  maskModel.scale.setScalar(1.02);
+  maskModel.traverse((o) => {
+    o.userData.noCollider = true;
+    o.userData.noHighlight = true;
+    if (o.isMesh && o.material) {
+      o.castShadow = true;
+      enhanceMaterialForOST(THREE, o.material, {
+        rimColor: 0xc084fc,
+        rimStrength: 0.42,
+        rimPower: 2.3,
+        ostMode,
+        envMap,
+      });
+    }
+  });
+  maskGroup.add(maskModel);
+
+  const eyeLeft = maskModel.getObjectByName("eye_left");
+  const eyeRight = maskModel.getObjectByName("eye_right");
+  const haloOuter = maskModel.getObjectByName("halo_outer");
+  const haloInner = maskModel.getObjectByName("halo_inner");
+  let maskAgitation = 0; // Spikes dramatically during high-mult combos & obsidian shatter!
+  const eyeTargetLocal = new THREE.Vector3(0, -0.4, 3.2);
+
+  // ============================================================================
+  // 2. ARTICULATED BRASS SCALES + OBSIDIAN TARGET MONOLITH + INSTANCED GOLD INGOTS
   // ============================================================================
   const scalesRoot = templates.brass_scales.clone(true);
   scalesRoot.name = "brass-scales-instance";
   scalesRoot.position.set(SCALES_POS[0], SCALES_POS[1], SCALES_POS[2]);
-  scalesRoot.rotation.y = 0.28; // Angled slightly toward viewer so both pans read cleanly in 6DoF!
+  scalesRoot.rotation.y = 0.24;
   scalesRoot.traverse((o) => {
     o.userData.noCollider = true;
     o.userData.noHighlight = true;
     if (o.isMesh && o.material) {
+      o.castShadow = true;
       enhanceMaterialForOST(THREE, o.material, {
         rimColor: 0xffdf7a,
         rimStrength: 0.36,
@@ -77,145 +122,37 @@ export function createSimulation({
   const panLeft = scalesRoot.getObjectByName("pan_left");
   const panRight = scalesRoot.getObjectByName("pan_right");
 
-  // Physics spring-damper state for articulated scales beam
-  const scalesPhys = {
-    angle: 0,
-    vel: 0,
-    targetAngle: 0,
-    leftCount: 0,
-    rightCount: 0,
-  };
-
-  // Floating Diegetic Balance Score Badge above the Scales Crown
-  const scaleBadge = createFloatingBadge(THREE, 0.92, 0.30);
-  scaleBadge.mesh.name = "scales-balance-badge";
-  scaleBadge.mesh.position.set(SCALES_POS[0], 2.74, SCALES_POS[2]);
-  stageLogical.add(scaleBadge.mesh);
-
-  // Brass Settlement Bell on right dais (clickable + Spacebar!)
-  const bellGroup = new THREE.Group();
-  bellGroup.name = "alchemy-bell-group";
-  bellGroup.position.set(BELL_POS[0], BELL_POS[1], BELL_POS[2]);
-  stageLogical.add(bellGroup);
-
-  const bellModel = templates.alchemy_bell.clone(true);
-  bellModel.name = "alchemy-bell-model";
-  bellModel.traverse((o) => {
+  // Boss Obsidian Counterweight sitting on panRight (enemy side!)
+  const obsidianMonolith = templates.obsidian_target.clone(true);
+  obsidianMonolith.name = "obsidian-target-monolith";
+  obsidianMonolith.position.set(0, -0.86, 0);
+  obsidianMonolith.scale.setScalar(0.86);
+  obsidianMonolith.traverse((o) => {
     o.userData.noCollider = true;
     o.userData.noHighlight = true;
     if (o.isMesh && o.material) {
       enhanceMaterialForOST(THREE, o.material, {
-        rimColor: 0xffd166,
-        rimStrength: 0.42,
-        rimPower: 2.3,
+        rimColor: 0xff3b5c,
+        rimStrength: 0.45,
+        rimPower: 2.2,
         ostMode,
         envMap,
       });
     }
   });
-  bellGroup.add(bellModel);
+  if (panRight) panRight.add(obsidianMonolith);
 
-  // Fitted bell-shaped collider matching alchemy_bell.glb silhouette (invisible material per rule 9)
-  const bellHit = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.16, 0.36, 0.98, 12),
-    new THREE.MeshBasicMaterial({ visible: false })
-  );
-  bellHit.name = "alchemy-bell-hit";
-  bellHit.position.y = 0.52;
-  bellGroup.add(bellHit);
-
-  const bellBadge = createFloatingBadge(THREE, 0.86, 0.28);
-  bellBadge.mesh.name = "bell-action-badge";
-  bellBadge.mesh.position.set(BELL_POS[0], 1.56, BELL_POS[2]);
-  bellBadge.update("🔔 结算", "#ffd166", "#ffe999");
-  stageLogical.add(bellBadge.mesh);
-
-  let bellShake = 0;
-
-  const bellIt = ctx.add(bellHit, { near: true, far: true, precise: true, highlight: true });
-  bellIt.on("tap", () => {
-    audio.ensure();
-    ringBell();
-  });
-
-  // Floating Combo Multiplier Callout Banner above center of table
-  const comboBanner = createComboBanner(THREE);
-  comboBanner.mesh.position.set(0, 2.24, -0.10);
-  stageLogical.add(comboBanner.mesh);
-  let bannerFadeTimer = 0;
-
-  // ============================================================================
-  // 2. INTERACTIVE 4 PLAYER CARD SLOTS (Enemy slots already sculpted with amber runes on table!)
-  // ============================================================================
-  const playerSlotFrames = [];
-  const playerSlotHits = [];
-
-  for (let i = 0; i < 4; i++) {
-    const lx = LANE_XS[i];
-
-    // Player slot rune highlight frame (only shown when actively highlighting/occupied to save draw calls!)
-    const pFrame = createSlotRuneFrame(THREE, 0.78, 1.02, ALCHEMY_PALETTE.slotIdle, ostMode);
-    pFrame.mesh.position.set(lx, 0.025, PLAYER_ROW_Z);
-    pFrame.mesh.visible = false;
-    stageLogical.add(pFrame.mesh);
-    playerSlotFrames.push(pFrame);
-
-    // Clickable hit volume on player slot
-    const hit = new THREE.Mesh(
-      new THREE.BoxGeometry(0.76, 0.24, 1.00),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    hit.name = `player-slot-${i}`;
-    hit.position.set(lx, 0.12, PLAYER_ROW_Z);
-    stageLogical.add(hit);
-    playerSlotHits.push(hit);
-
-    const slotIt = ctx.add(hit, { near: true, far: true, highlight: true });
-    slotIt.on("tap", () => {
-      audio.ensure();
-      onSlotTapped(i);
-    });
-  }
-
-  // ============================================================================
-  // 3. DYNAMIC SCENE CONTAINERS (Cards, Tokens, Flying Weights, Reward Draft)
-  // ============================================================================
-  const handGroup = new THREE.Group();
-  handGroup.name = "hand-card-rack";
-  stageLogical.add(handGroup);
-
-  const boardGroup = new THREE.Group();
-  boardGroup.name = "board-entities";
-  stageLogical.add(boardGroup);
-
-  const rewardGroup = new THREE.Group();
-  rewardGroup.name = "reward-draft-rack";
-  stageLogical.add(rewardGroup);
-
-  // Active live visual lists (disposed/cleaned up whenever rebuilt)
-  let handVisuals = []; // { index, uid, cardId, card, interactable, hovered, basePos, baseRot, curPos, curScale }
-  const slotVisuals = [null, null, null, null]; // { uid, cardId, card, token, lunge }
-  const enemyVisuals = [null, null, null, null]; // { spec, token, badge, hitFlash, lunge }
-  let rewardVisuals = []; // { index, reward, card, interactable, hovered, basePos }
-  const flyingWeights = []; // { mesh, sx,sy,sz, tx,ty,tz, t, dur, toEnemy, idx, targetPan }
-
-  // Resolution state machine
-  let resolveState = null;
-
-  // ============================================================================
-  // 4. INSTANCED 24K GOLD WEIGHTS & SCALES PHYSICS HELPERS (1 Draw Call per pan!)
-  // ============================================================================
-  // Extract primary sculpted Cycles-baked mesh from gold_weight.glb for zero-overhead InstancedMesh rendering!
-  let weightProtoGeo = null;
-  let weightProtoMat = null;
+  // Instanced 24K Gold Ingots on panLeft (player side — 1 Draw Call!)
+  let weightGeo = null;
+  let weightMat = null;
   templates.gold_weight.updateMatrixWorld(true);
   templates.gold_weight.traverse((o) => {
-    if (o.isMesh && !weightProtoGeo) {
-      weightProtoGeo = o.geometry;
-      weightProtoMat = o.material.clone();
-      enhanceMaterialForOST(THREE, weightProtoMat, {
+    if (o.isMesh && !weightGeo) {
+      weightGeo = o.geometry;
+      weightMat = o.material.clone();
+      enhanceMaterialForOST(THREE, weightMat, {
         rimColor: 0xffe885,
-        rimStrength: 0.48,
+        rimStrength: 0.50,
         rimPower: 2.2,
         ostMode,
         envMap,
@@ -223,573 +160,619 @@ export function createSimulation({
     }
   });
 
-  const MAX_PAN_WEIGHTS = 10;
+  const MAX_PAN_INGOTS = 12;
   const _wm = new THREE.Matrix4();
-  const _wp = new THREE.Vector3();
   const _wq = new THREE.Quaternion();
-  const _ws = new THREE.Vector3(1.18, 1.18, 1.18);
-  const _wZero = new THREE.Vector3(0, 0, 0);
+  const _ws = new THREE.Vector3();
   const _wUp = new THREE.Vector3(0, 1, 0);
 
-  function makePanWeightPool(panNode, poolName) {
-    if (!panNode || !weightProtoGeo) return null;
-    const im = new THREE.InstancedMesh(weightProtoGeo, weightProtoMat, MAX_PAN_WEIGHTS);
-    im.name = poolName;
-    im.frustumCulled = false;
-    im.userData.noCollider = true;
-    im.userData.noHighlight = true;
-    im.count = 0;
-    panNode.add(im);
-    return im;
+  let panLeftPool = null;
+  if (panLeft && weightGeo) {
+    panLeftPool = new THREE.InstancedMesh(weightGeo, weightMat, MAX_PAN_INGOTS);
+    panLeftPool.name = "pan-left-gold-ingots";
+    panLeftPool.frustumCulled = false;
+    panLeftPool.userData.noCollider = true;
+    panLeftPool.userData.noHighlight = true;
+    panLeftPool.count = 0;
+    panLeft.add(panLeftPool);
   }
 
-  const panLeftPool = makePanWeightPool(panLeft, "pan-left-weights");
-  const panRightPool = makePanWeightPool(panRight, "pan-right-weights");
-
-  function createFlyingWeightMesh() {
-    const m = new THREE.Mesh(weightProtoGeo, weightProtoMat);
-    m.scale.setScalar(1.18);
-    m.userData.noCollider = true;
-    m.userData.noHighlight = true;
-    return m;
-  }
-
-  function getPanWeightOffset(countIdx) {
-    // Neat tiered pile layout inside the 0.36-radius pan dish (glTF local Y = -0.87 is pan floor!)
-    const ringOffsets = [
-      [0.0, 0.0],
-      [-0.14, 0.08],
-      [0.14, 0.08],
-      [-0.14, -0.10],
-      [0.14, -0.10],
-      [0.0, 0.16],
-      [0.0, -0.16],
+  function updatePanIngots(count) {
+    if (!panLeftPool) return;
+    const clamped = Math.max(0, Math.min(MAX_PAN_INGOTS, count));
+    panLeftPool.count = clamped;
+    const ring = [
+      [0.0, 0.0], [-0.15, 0.08], [0.15, 0.08],
+      [-0.14, -0.11], [0.14, -0.11], [0.0, 0.17], [0.0, -0.17],
     ];
-    const layer = Math.floor(countIdx / ringOffsets.length);
-    const [ox, oz] = ringOffsets[countIdx % ringOffsets.length];
-    return new THREE.Vector3(ox, -0.86 + layer * 0.24, oz);
-  }
-
-  function setPoolCount(pool, count) {
-    if (!pool) return;
-    const clamped = Math.max(0, Math.min(MAX_PAN_WEIGHTS, count));
-    pool.count = clamped;
     for (let i = 0; i < clamped; i++) {
-      const off = getPanWeightOffset(i);
+      const layer = Math.floor(i / ring.length);
+      const [ox, oz] = ring[i % ring.length];
+      const sc = i === clamped - 1 && state.roundScore >= state.targetScore ? 1.55 : 1.15;
       _wq.setFromAxisAngle(_wUp, i * 0.85);
-      _wm.compose(off, _wq, _ws);
-      pool.setMatrixAt(i, _wm);
+      _ws.set(sc, sc, sc);
+      _wm.compose(new THREE.Vector3(ox, -0.86 + layer * 0.25, oz), _wq, _ws);
+      panLeftPool.setMatrixAt(i, _wm);
     }
-    pool.instanceMatrix.needsUpdate = true;
+    panLeftPool.instanceMatrix.needsUpdate = true;
   }
 
-  function syncScalesWeightsImmediate() {
-    scalesPhys.leftCount = state.scaleBalance < 0 ? -state.scaleBalance : 0;
-    scalesPhys.rightCount = state.scaleBalance > 0 ? state.scaleBalance : 0;
-    setPoolCount(panLeftPool, scalesPhys.leftCount);
-    setPoolCount(panRightPool, scalesPhys.rightCount);
-    updateScalesTargetAngle(true);
-  }
+  // Scales spring-damper physics:
+  //   angle < 0 -> panRight (Obsidian Monolith) sinks (player needs more score!)
+  //   angle > 0 -> panLeft (Player 24K Gold Ingots) slams down & crushes the target!
+  const scalesPhys = { angle: -0.40, vel: 0, targetAngle: -0.40 };
 
-  function updateScalesTargetAngle(snap = false) {
-    // Negative Z rotation drops +X (pan_right = enemy crushed = player winning!)
-    // Positive Z rotation drops -X (pan_left = player crushed = enemy winning!)
-    const clamped = Math.max(-SCALE_WIN_THRESHOLD, Math.min(SCALE_WIN_THRESHOLD, state.scaleBalance));
-    scalesPhys.targetAngle = -(clamped / SCALE_WIN_THRESHOLD) * 0.44;
+  const scaleBadge = createFloatingBadge(THREE, 1.36, 0.34);
+  scaleBadge.mesh.name = "scales-target-badge";
+  scaleBadge.mesh.position.set(SCALES_POS[0], 2.84, SCALES_POS[2]);
+  stageLogical.add(scaleBadge.mesh);
+
+  function updateScalesTarget(snap = false) {
+    const ratio = state.targetScore > 0 ? state.roundScore / state.targetScore : 0;
+    if (state.obsidianShattered || ratio >= 1.0) {
+      scalesPhys.targetAngle = 0.44;
+    } else {
+      scalesPhys.targetAngle = -0.40 + Math.min(0.95, ratio) * 0.46;
+    }
     if (snap) {
       scalesPhys.angle = scalesPhys.targetAngle;
       scalesPhys.vel = 0;
       applyScalesPose();
     }
-    const sign = state.scaleBalance > 0 ? `+${state.scaleBalance}` : `${state.scaleBalance}`;
-    const col = state.scaleBalance > 0 ? "#ffd166" : state.scaleBalance < 0 ? "#ff5c78" : "#3de8c4";
-    scaleBadge.update(`⚖ ${sign} / ${SCALE_WIN_THRESHOLD}`, col, "#ffffff");
+    obsidianMonolith.visible = !state.obsidianShattered;
+    const obsScale = 0.86 * (1.0 + Math.min(0.45, Math.max(0, (state.targetScore / getAnteConfig(state.ante).targetScore) - 1.0) * 0.7));
+    obsidianMonolith.scale.setScalar(obsScale);
+
+    const col = state.roundScore >= state.targetScore ? "#ffd166" : "#ff5c78";
+    scaleBadge.update(`⚖ ${state.roundScore} / ${state.targetScore}`, col, "#ffffff");
   }
 
   function applyScalesPose() {
-    if (beamArm) {
-      beamArm.rotation.z = scalesPhys.angle;
-    }
-    // Keep hanging pans perfectly plumb under gravity as the beam rocks!
+    if (beamArm) beamArm.rotation.z = scalesPhys.angle;
     if (panLeft) panLeft.rotation.z = -scalesPhys.angle;
     if (panRight) panRight.rotation.z = -scalesPhys.angle;
   }
 
-  function launchWeightToScale(toEnemy, idx, startPosLogical) {
-    const targetPan = toEnemy ? panRight : panLeft;
-    if (!targetPan) return;
+  // ============================================================================
+  // 3. RIGHT-SIDE RITUAL OBJECTS: OCCULT BRAZIER, CRIMSON BLOOD AMBER, BRASS BELL
+  // ============================================================================
+  // A) Occult Discard Brazier Urn (Back-Right)
+  const brazierGroup = new THREE.Group();
+  brazierGroup.name = "brazier-urn-group";
+  brazierGroup.position.set(BRAZIER_POS[0], BRAZIER_POS[1], BRAZIER_POS[2]);
+  stageLogical.add(brazierGroup);
 
-    const wMesh = createFlyingWeightMesh();
-    wMesh.position.copy(startPosLogical);
-    boardGroup.add(wMesh);
+  const brazierModel = templates.brazier_urn.clone(true);
+  brazierModel.scale.setScalar(0.92);
+  brazierModel.traverse((o) => {
+    o.userData.noCollider = true;
+    o.userData.noHighlight = true;
+    if (o.isMesh && o.material) {
+      o.castShadow = true;
+      enhanceMaterialForOST(THREE, o.material, { rimColor: 0x9b5cff, rimStrength: 0.44, ostMode, envMap });
+    }
+  });
+  brazierGroup.add(brazierModel);
 
-    const existingCount = toEnemy ? (scalesPhys.rightCount || 0) : (scalesPhys.leftCount || 0);
-    const localSlot = getPanWeightOffset(existingCount + idx);
+  const brazierHit = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.42, 0.85, 12), new THREE.MeshBasicMaterial({ visible: false }));
+  brazierHit.name = "brazier-urn-hit";
+  brazierHit.position.y = 0.58;
+  brazierGroup.add(brazierHit);
 
-    scalesRoot.updateMatrixWorld(true);
-    const targetWorld = localSlot.clone().applyMatrix4(targetPan.matrixWorld);
-    const targetLogical = stageLogical.worldToLocal(targetWorld.clone());
+  const brazierBadge = createFloatingBadge(THREE, 0.96, 0.28);
+  brazierBadge.mesh.position.set(BRAZIER_POS[0], 1.44, BRAZIER_POS[2]);
+  stageLogical.add(brazierBadge.mesh);
 
-    flyingWeights.push({
-      mesh: wMesh,
-      sx: startPosLogical.x,
-      sy: startPosLogical.y,
-      sz: startPosLogical.z,
-      tx: targetLogical.x,
-      ty: targetLogical.y,
-      tz: targetLogical.z,
-      t: 0,
-      dur: 0.26,
-      toEnemy,
-      idx,
-      targetPan,
+  ctx.add(brazierHit, { near: true, far: true, precise: true, highlight: false }).on("tap", () => {
+    audio.ensure();
+    burnSelectedCard();
+  });
+
+  // B) Crimson Blood-Amber Wager Gem (Mid-Right)
+  const pactGroup = new THREE.Group();
+  pactGroup.name = "blood-amber-group";
+  pactGroup.position.set(BLOOD_PACT_POS[0], BLOOD_PACT_POS[1], BLOOD_PACT_POS[2]);
+  stageLogical.add(pactGroup);
+
+  const pactModel = templates.blood_amber.clone(true);
+  pactModel.scale.setScalar(1.06);
+  pactModel.traverse((o) => {
+    o.userData.noCollider = true;
+    o.userData.noHighlight = true;
+    if (o.isMesh && o.material) {
+      o.castShadow = true;
+      enhanceMaterialForOST(THREE, o.material, { rimColor: 0xff3b5c, rimStrength: 0.52, ostMode, envMap });
+    }
+  });
+  pactGroup.add(pactModel);
+
+  const pactHit = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.30, 0.72, 10), new THREE.MeshBasicMaterial({ visible: false }));
+  pactHit.name = "blood-amber-hit";
+  pactHit.position.y = 0.38;
+  pactGroup.add(pactHit);
+
+  const pactBadge = createFloatingBadge(THREE, 0.92, 0.26);
+  pactBadge.mesh.position.set(BLOOD_PACT_POS[0] - 0.05, 0.96, BLOOD_PACT_POS[2]);
+  stageLogical.add(pactBadge.mesh);
+
+  ctx.add(pactHit, { near: true, far: true, precise: true, highlight: false }).on("tap", () => {
+    audio.ensure();
+    triggerBloodPact();
+  });
+
+  // C) Settlement Brass Hand Bell (Front-Right)
+  const bellGroup = new THREE.Group();
+  bellGroup.name = "alchemy-bell-group";
+  bellGroup.position.set(BELL_POS[0], BELL_POS[1], BELL_POS[2]);
+  stageLogical.add(bellGroup);
+
+  const bellModel = templates.alchemy_bell.clone(true);
+  bellModel.scale.setScalar(0.95);
+  bellModel.traverse((o) => {
+    o.userData.noCollider = true;
+    o.userData.noHighlight = true;
+    if (o.isMesh && o.material) {
+      o.castShadow = true;
+      enhanceMaterialForOST(THREE, o.material, { rimColor: 0xffd166, rimStrength: 0.44, ostMode, envMap });
+    }
+  });
+  bellGroup.add(bellModel);
+
+  const bellHit = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.40, 1.02, 12), new THREE.MeshBasicMaterial({ visible: false }));
+  bellHit.name = "alchemy-bell-hit";
+  bellHit.position.y = 0.52;
+  bellGroup.add(bellHit);
+
+  const bellBadge = createFloatingBadge(THREE, 0.92, 0.28);
+  bellBadge.mesh.position.set(BELL_POS[0], 1.44, BELL_POS[2]);
+  bellBadge.update("🔔 敲铃结算", "#ffd166", "#fff2b2");
+  stageLogical.add(bellBadge.mesh);
+
+  let bellShake = 0;
+  ctx.add(bellHit, { near: true, far: true, precise: true, highlight: false }).on("tap", () => {
+    audio.ensure();
+    ringBell();
+  });
+
+  // Floating Balatro Formula & Multiplier Callout Banner
+  const comboBanner = createComboBanner(THREE);
+  comboBanner.mesh.position.set(0, 1.56, -0.35);
+  stageLogical.add(comboBanner.mesh);
+  let bannerFadeTimer = 0;
+
+  // ============================================================================
+  // 4. CENTRAL 4 PLAY SLOTS + ANTE 2 PHYSICAL CURSE CHAIN LOCK
+  // ============================================================================
+  const playSlotFrames = [];
+  for (let i = 0; i < 4; i++) {
+    const lx = LANE_XS[i];
+    const frame = createSlotRuneFrame(THREE, 0.78, 1.04, ALCHEMY_PALETTE.emerald, ostMode);
+    frame.mesh.position.set(lx, 0.032, PLAY_ROW_Z);
+    frame.mesh.visible = false;
+    stageLogical.add(frame.mesh);
+    playSlotFrames.push(frame);
+
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.26, 1.02), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.name = `play-slot-${i}`;
+    hit.position.set(lx, 0.14, PLAY_ROW_Z);
+    stageLogical.add(hit);
+    ctx.add(hit, { near: true, far: true, highlight: false }).on("tap", () => {
+      audio.ensure();
+      onPlaySlotTapped(i);
     });
   }
 
+  const curseChainMesh = templates.curse_chain.clone(true);
+  curseChainMesh.name = "boss-curse-chain";
+  curseChainMesh.position.set(LANE_XS[3], 0.04, PLAY_ROW_Z);
+  curseChainMesh.scale.setScalar(0.96);
+  curseChainMesh.visible = false;
+  curseChainMesh.traverse((o) => {
+    o.userData.noCollider = true;
+    o.userData.noHighlight = true;
+    if (o.isMesh && o.material) {
+      enhanceMaterialForOST(THREE, o.material, { rimColor: 0xff3b5c, rimStrength: 0.50, ostMode, envMap });
+    }
+  });
+  stageLogical.add(curseChainMesh);
+
   // ============================================================================
-  // 5. DECK & TURN ENGINE (Guaranteed juicy opening synergy!)
+  // 5. DYNAMIC GROUPS (4 Back-Shelf 3D Relics, Hand Cards, Board Cards, Workshop, Flying Projectiles)
+  // ============================================================================
+  const relicShelfGroup = new THREE.Group();
+  relicShelfGroup.name = "relic-shelf-group";
+  stageLogical.add(relicShelfGroup);
+
+  const handGroup = new THREE.Group();
+  handGroup.name = "hand-card-rack";
+  stageLogical.add(handGroup);
+
+  const boardGroup = new THREE.Group();
+  boardGroup.name = "board-cards-group";
+  stageLogical.add(boardGroup);
+
+  const workshopGroup = new THREE.Group();
+  workshopGroup.name = "workshop-offers-group";
+  stageLogical.add(workshopGroup);
+
+  let relicVisuals = []; // { slot, relicId, group, jump, spin, flash }
+  let handVisuals = []; // { index, uid, card, cardMesh, it, hovered, dragging, basePos, baseRot, curPos, curScale }
+  const slotVisuals = [null, null, null, null];
+  let workshopVisuals = [];
+  const flyingProjectiles = []; // Gold ingots & blood amber arcs
+  let resolveState = null;
+
+  // ============================================================================
+  // 6. DECK, HAND & ANTE LIFECYCLE
   // ============================================================================
   function refillDrawPile() {
-    if (state.discardPile.length === 0) {
-      state.drawPile = shuffleInPlace([...state.deck]);
-    } else {
+    if (state.drawPile.length === 0 && state.discardPile.length > 0) {
       state.drawPile = shuffleInPlace([...state.discardPile]);
       state.discardPile = [];
     }
   }
 
-  function drawCards(count, guaranteeSynergy = false) {
-    if (guaranteeSynergy) {
-      // Guarantee first turn opening hand has an immediate exhilarating combo: Strike + Multiplier + Direct/Surge!
-      const priority = ["iron_golem", "quicksilver", "astral_prism", "molten_sigil", "alchemical_surge"];
-      const pool = [...state.deck];
-      const drawn = [];
-      for (const want of priority) {
-        if (drawn.length >= count) break;
-        const idx = pool.indexOf(want);
-        if (idx >= 0) {
-          drawn.push(pool.splice(idx, 1)[0]);
-        }
-      }
-      shuffleInPlace(pool);
-      while (drawn.length < count && pool.length > 0) drawn.push(pool.pop());
-      state.drawPile = pool;
-      for (const cid of drawn) {
-        if (state.hand.length < MAX_HAND_SIZE) {
-          state.hand.push({ uid: state.nextUid++, cardId: cid });
-        }
-      }
-      return;
-    }
-
+  function drawCards(count) {
     for (let i = 0; i < count; i++) {
       if (state.hand.length >= MAX_HAND_SIZE) break;
-      if (state.drawPile.length === 0) refillDrawPile();
+      refillDrawPile();
       if (state.drawPile.length === 0) break;
-      const cid = state.drawPile.pop();
-      state.hand.push({ uid: state.nextUid++, cardId: cid });
+      state.hand.push(state.drawPile.pop());
     }
+    // Keep hand gently sorted by suit then rank for effortless Balatro flush/straight sight-reading!
+    const suitOrder = { sulfur: 0, mercury: 1, salt: 2, aurum: 3 };
+    state.hand.sort((a, b) => suitOrder[a.suit] - suitOrder[b.suit] || b.rank - a.rank);
   }
 
-  function spawnEnemyPatternForTurn() {
-    const master = MASTERS[Math.min(state.stageIndex, MASTERS.length - 1)];
-    const pat = master.patterns[(state.turnNumber - 1) % master.patterns.length];
-    state.enemySlots = pat.map((e) => (e ? { ...e } : null));
-  }
-
-  function startStage(stageIdx, keepDeck = true) {
-    state.stageIndex = stageIdx;
-    state.turnNumber = 1;
-    state.scaleBalance = 0;
+  function startAnte(anteNum) {
+    const cfg = getAnteConfig(anteNum);
+    state.ante = anteNum;
     state.phase = "play";
-    state.selectedHandIndex = -1;
-    state.playerSlots = [null, null, null, null];
+    state.targetScore = cfg.targetScore;
+    state.roundScore = 0;
+    state.handsLeft = BASE_HANDS_PER_ANTE;
+    state.discardsLeft = BASE_DISCARDS_PER_ANTE;
+    state.bloodPactAvailable = true;
+    state.bloodPactActiveThisHand = false;
+    state.lockedSlot = cfg.lockedSlot;
+    state.obsidianShattered = false;
+    state.goldIngotsOnPan = 0;
+    state.playSlots = [null, null, null, null];
     state.hand = [];
     state.discardPile = [];
-    state.drawPile = shuffleInPlace([...state.deck]);
-    state.rewardChoices = [];
-
-    const bonusAether = state.relics.includes("aether_chalice") ? 1 : 0;
-    state.maxAether = BASE_MAX_AETHER + bonusAether;
-    state.aether = state.maxAether;
-
-    const master = MASTERS[Math.min(stageIdx, MASTERS.length - 1)];
-    audio.setStageIntensity(stageIdx);
-    spawnEnemyPatternForTurn();
-    drawCards(MAX_HAND_SIZE, stageIdx === 0);
-
-    state.bannerText = `${master.subtitle} · 选牌布阵后拍响黄铜手铃！`;
-    state.bannerTone = "gold";
-    state.initialized = true;
-
-    clearRewardVisuals();
-    syncScalesWeightsImmediate();
-    rebuildBoardVisuals();
-    rebuildHandVisuals();
-    onStateChange?.();
-  }
-
-  function beginNextTurn() {
-    state.turnNumber += 1;
-    state.phase = "play";
     state.selectedHandIndex = -1;
+    state.workshopOffers = [];
+    state.workshopClaimed = false;
+    resolveState = null;
 
-    // Move played cards to discard
-    for (let i = 0; i < 4; i++) {
-      if (state.playerSlots[i]) {
-        state.discardPile.push(state.playerSlots[i].cardId);
-        state.playerSlots[i] = null;
-      }
-    }
+    // Fresh shuffled draw pile from masterDeck (preserving forged coatings & burned removals!)
+    state.drawPile = shuffleInPlace(state.masterDeck.map((c) => ({ ...c })));
+    drawCards(MAX_HAND_SIZE);
 
-    const bonusAether = state.relics.includes("aether_chalice") ? 1 : 0;
-    state.maxAether = BASE_MAX_AETHER + bonusAether;
-    state.aether = state.maxAether;
+    state.bannerText = `${cfg.nameZh} · ${cfg.curseDesc}`;
+    state.bannerTone = cfg.lockedSlot >= 0 ? "warn" : "gold";
 
-    spawnEnemyPatternForTurn();
-    drawCards(Math.max(2, MAX_HAND_SIZE - state.hand.length), false);
-
-    const master = MASTERS[Math.min(state.stageIndex, MASTERS.length - 1)];
-    state.bannerText = `Turn ${state.turnNumber} · ${master.nameZh} 再布新阵，继续倾覆天平！`;
-    state.bannerTone = "info";
-
+    curseChainMesh.visible = state.lockedSlot >= 0;
+    rebuildRelicShelf();
     rebuildBoardVisuals();
     rebuildHandVisuals();
+    rebuildWorkshopVisuals();
+    updatePanIngots(0);
+    updateScalesTarget(true);
+    updateRightBadges();
+    updateLiveFormulaPreview();
+
+    // Dramatic obsidian monolith drop impact
+    vfx.spawnRing(SCALES_POS[0] + 0.8, 0.9, SCALES_POS[2], 0xff3b5c, 1.5, 0.55);
+    audio.playWeightClang(true);
     onStateChange?.();
   }
 
+  function updateRightBadges() {
+    brazierBadge.update(`🔥 焚牌 ×${state.discardsLeft}`, state.discardsLeft > 0 ? "#b87cff" : "#6c7280", "#ffffff");
+    pactBadge.update(
+      state.bloodPactActiveThisHand ? "🩸 ×2 已燃!" : state.bloodPactAvailable ? "🩸 血珀豪赌" : "🩸 已典当",
+      state.bloodPactActiveThisHand || state.bloodPactAvailable ? "#ff4d6d" : "#6c7280",
+      "#ffffff"
+    );
+  }
+
+  function updateLiveFormulaPreview() {
+    if (state.phase !== "play") return;
+    const played = [];
+    for (let i = 0; i < 4; i++) {
+      if (state.playSlots[i]) played.push({ lane: i, card: state.playSlots[i] });
+    }
+    if (played.length === 0) {
+      comboBanner.mat.opacity = 0;
+      return;
+    }
+    const preview = buildComboPlan(played, state, false);
+    comboBanner.set(
+      `${preview.formula.nameZh} · ≈ ${preview.totalScore}`,
+      `${preview.finalChips} 分 × ${preview.finalMult} 倍${state.bloodPactActiveThisHand ? " (含血珀×2)" : ""}`,
+      preview.formula.accent
+    );
+    comboBanner.mat.opacity = 0.95;
+    bannerFadeTimer = 0;
+  }
+
   // ============================================================================
-  // 6. 3D VISUAL BUILDERS (Hand Fan, Board Figurines, Reward Draft Cards)
+  // 7. REBUILD 3D RELIC SHELF, BOARD SLOTS, 7-CARD DRAGGABLE HAND & WORKSHOP
   // ============================================================================
-  function clearInteractables(list) {
+  function clearGroup(g) {
+    while (g.children.length > 0) g.remove(g.children[0]);
+  }
+
+  function rebuildRelicShelf() {
+    clearGroup(relicShelfGroup);
+    relicVisuals = [];
+    for (let i = 0; i < Math.min(MAX_RELIC_SLOTS, state.relics.length); i++) {
+      const rid = state.relics[i];
+      const def = RELIC_DEFS[rid];
+      if (!def || !templates[def.glbKey]) continue;
+
+      const wrap = new THREE.Group();
+      wrap.name = `relic-statue-${i}-${rid}`;
+      wrap.position.set(RELIC_XS[i], RELIC_Y, RELIC_Z);
+
+      const m = templates[def.glbKey].clone(true);
+      m.scale.setScalar(0.92);
+      m.traverse((o) => {
+        o.userData.noCollider = true;
+        o.userData.noHighlight = true;
+        if (o.isMesh && o.material) {
+          o.castShadow = true;
+          enhanceMaterialForOST(THREE, o.material, {
+            rimColor: def.hex,
+            rimStrength: 0.45,
+            rimPower: 2.3,
+            ostMode,
+            envMap,
+          });
+        }
+      });
+      wrap.add(m);
+      relicShelfGroup.add(wrap);
+      relicVisuals.push({ slot: i, relicId: rid, group: wrap, model: m, jump: 0, spin: 0 });
+    }
+  }
+
+  function rebuildBoardVisuals() {
+    clearGroup(boardGroup);
+    for (let i = 0; i < 4; i++) {
+      slotVisuals[i] = null;
+      const card = state.playSlots[i];
+      if (!card) continue;
+      const cm = cardFactory.createAlchemicalCardMesh(card, {
+        name: `played-card-${i}`,
+        scale: 0.94,
+        flat: true,
+      });
+      cm.group.position.set(LANE_XS[i], 0.042, PLAY_ROW_Z);
+      cm.group.rotation.set(-Math.PI * 0.5, 0, 0);
+      cm.group.traverse((o) => {
+        o.userData.noCollider = true;
+        o.userData.noHighlight = true;
+      });
+      boardGroup.add(cm.group);
+      slotVisuals[i] = { lane: i, card, cardMesh: cm, pop: 0 };
+    }
+    curseChainMesh.visible = state.lockedSlot >= 0;
+  }
+
+  function disposeInteractableList(list) {
     for (const item of list) {
-      if (item.interactable) {
-        try { ctx.app.im.remove(item.interactable); } catch (_) {}
-      }
-      if (item.card?.group?.parent) {
-        item.card.group.parent.remove(item.card.group);
+      if (item.it && ctx.app?.im?.remove) {
+        try { ctx.app.im.remove(item.it); } catch (_) {}
       }
     }
   }
+
+  function findDropZoneForLogicalPos(lx, lz) {
+    // Check if dropped over Occult Brazier Urn (Back-Right)
+    if (Math.hypot(lx - BRAZIER_POS[0], lz - BRAZIER_POS[2]) < 0.85) {
+      return { type: "brazier" };
+    }
+    // Check nearest unlocked empty Play Slot
+    let bestLane = -1;
+    let bestD = 0.82;
+    for (let i = 0; i < 4; i++) {
+      if (i === state.lockedSlot || state.playSlots[i]) continue;
+      const d = Math.hypot(lx - LANE_XS[i], lz - PLAY_ROW_Z);
+      if (d < bestD) {
+        bestD = d;
+        bestLane = i;
+      }
+    }
+    if (bestLane >= 0) return { type: "slot", lane: bestLane };
+    return null;
+  }
+
+  const _tmpVec = new THREE.Vector3();
 
   function rebuildHandVisuals() {
-    clearInteractables(handVisuals);
+    disposeInteractableList(handVisuals);
+    clearGroup(handGroup);
     handVisuals = [];
 
+    if (state.phase === "workshop" || state.phase === "victory" || state.phase === "defeat") return;
+
     const n = state.hand.length;
-    if (n === 0 || state.phase === "reward" || state.phase === "victory" || state.phase === "defeat") return;
-
-    const spacing = Math.min(0.84, 3.65 / Math.max(n, 1));
-    const startX = -((n - 1) * spacing) * 0.5;
-
     for (let i = 0; i < n; i++) {
-      const entry = state.hand[i];
-      const u = n > 1 ? (i / (n - 1)) * 2 - 1 : 0;
-      const cardObj = cardFactory.createCardMesh(entry.cardId, {
-        name: `hand-card-${i}`,
-        scale: 1.0,
-      });
-
-      // Raised ergonomic fan rack positioned forward & slightly lower so placed board constructs stay 100% unobstructed!
+      const card = state.hand[i];
+      const frac = n <= 1 ? 0 : (i / (n - 1)) * 2 - 1;
+      const spacing = n <= 5 ? 0.72 : 0.62;
       const basePos = new THREE.Vector3(
-        startX + i * spacing,
-        0.38 - Math.abs(u) * 0.04,
-        2.12 + Math.abs(u) * 0.12
+        frac * ((n - 1) * spacing * 0.5),
+        0.54 - Math.abs(frac) * 0.04,
+        1.82 + Math.abs(frac) * 0.10
       );
-      const baseRot = new THREE.Euler(-0.66, -u * 0.13, -u * 0.05);
+      const baseRot = new THREE.Euler(-0.34, -frac * 0.14, -frac * 0.04);
 
-      cardObj.group.position.copy(basePos);
-      cardObj.group.rotation.copy(baseRot);
-      handGroup.add(cardObj.group);
+      const cm = cardFactory.createAlchemicalCardMesh(card, {
+        name: `hand-card-${i}`,
+        scale: 0.90,
+        flat: false,
+      });
+      cm.group.position.copy(basePos);
+      cm.group.rotation.copy(baseRot);
+      handGroup.add(cm.group);
 
-      const it = ctx.add(cardObj.group, {
+      // True 6DoF draggable card supporting direct hand pinch-drag to slot/brazier AND crisp tap/double-tap!
+      const it = ctx.add(cm.group, {
         near: true,
         far: true,
+        draggable: true,
+        precise: true,
         highlight: true,
       });
 
       const rec = {
         index: i,
-        uid: entry.uid,
-        cardId: entry.cardId,
-        card: cardObj,
-        interactable: it,
+        uid: card.uid,
+        card,
+        cardMesh: cm,
+        it,
         hovered: false,
+        dragging: false,
         basePos,
         baseRot,
         curPos: basePos.clone(),
-        curScale: 1.0,
+        curScale: 0.90,
       };
 
       it.on("hoverenter", () => {
         rec.hovered = true;
-        audio.playCardFlick(i);
+        eyeTargetLocal.copy(rec.curPos);
       });
       it.on("hoverexit", () => {
         rec.hovered = false;
       });
+      it.on("dragstart", () => {
+        audio.ensure();
+        rec.dragging = true;
+        state.selectedHandIndex = i;
+        audio.playCardFlick(i);
+      });
+      it.on("drag", () => {
+        // Keep Arbiter's eyes locked onto dragged card!
+        eyeTargetLocal.copy(cm.group.position);
+      });
+      it.on("dragend", () => {
+        rec.dragging = false;
+        const p = cm.group.position;
+        const zone = findDropZoneForLogicalPos(p.x, p.z);
+        if (zone?.type === "brazier") {
+          burnHandIndex(i);
+        } else if (zone?.type === "slot") {
+          playHandCardToSlot(i, zone.lane);
+        } else if (p.z < 1.15) {
+          // Dropped forward onto table -> auto-slot into first unlocked empty slot!
+          const open = findFirstOpenSlot();
+          if (open >= 0) playHandCardToSlot(i, open);
+        }
+      });
       it.on("tap", () => {
         audio.ensure();
-        triggerHandSlot(i);
+        triggerHandCard(i);
       });
 
       handVisuals.push(rec);
     }
   }
 
-  function spawnConstructToken(cardId, laneIdx) {
-    const def = CARD_DEFS[cardId];
-    const tok = templates.token_golem.clone(true);
-    tok.name = `player-token-${laneIdx}`;
-    tok.position.set(LANE_XS[laneIdx], 0.06, PLAYER_ROW_Z - 0.06);
-    tok.rotation.y = Math.PI; // Face enemy (-Z)
-    tok.scale.setScalar((def?.tokenScale || 0.9) * 0.05);
-    tok.traverse((o) => {
-      o.userData.noCollider = true;
-      o.userData.noHighlight = true;
-      if (o.isMesh && o.material) {
-        enhanceMaterialForOST(THREE, o.material, {
-          rimColor: def?.tokenTint || 0x3de8c4,
-          rimStrength: 0.55,
-          rimPower: 2.3,
-          ostMode,
-          envMap,
-        });
-      }
-    });
-    boardGroup.add(tok);
-    return { mesh: tok, targetScale: def?.tokenScale || 0.9, pop: 0.0 };
-  }
+  function rebuildWorkshopVisuals() {
+    disposeInteractableList(workshopVisuals);
+    clearGroup(workshopGroup);
+    workshopVisuals = [];
 
-  function rebuildBoardVisuals() {
-    while (boardGroup.children.length > 0) {
-      boardGroup.remove(boardGroup.children[0]);
-    }
-    for (let i = 0; i < 4; i++) {
-      slotVisuals[i] = null;
-      enemyVisuals[i] = null;
+    if (state.phase !== "workshop" || !state.workshopOffers.length) return;
 
-      // Player placed cards & 3D construct figurines (flat:true uses 1 crisp foil draw call!)
-      const pEntry = state.playerSlots[i];
-      if (pEntry) {
-        const cardObj = cardFactory.createCardMesh(pEntry.cardId, {
-          name: `board-card-${i}`,
-          scale: 0.94,
-          flat: true,
-        });
-        cardObj.group.position.set(LANE_XS[i], 0.032, PLAYER_ROW_Z);
-        cardObj.group.rotation.set(-Math.PI * 0.5, 0, 0);
-        cardObj.group.traverse((o) => {
-          o.userData.noCollider = true;
-          o.userData.noHighlight = true;
-        });
-        boardGroup.add(cardObj.group);
-
-        const tok = spawnConstructToken(pEntry.cardId, i);
-        tok.pop = 1.0;
-        tok.mesh.scale.setScalar(tok.targetScale);
-        slotVisuals[i] = { uid: pEntry.uid, cardId: pEntry.cardId, card: cardObj, tok, lunge: 0, highlightBoost: 0 };
-      }
-
-      // Enemy clockwork automatons & floating Attack badges
-      const eSpec = state.enemySlots[i];
-      if (eSpec) {
-        const em = templates.token_enemy.clone(true);
-        em.name = `enemy-token-${i}`;
-        em.position.set(LANE_XS[i], 0.05, ENEMY_ROW_Z);
-        em.scale.setScalar(eSpec.scale || 0.95);
-        em.traverse((o) => {
-          o.userData.noCollider = true;
-          o.userData.noHighlight = true;
-          if (o.isMesh && o.material) {
-            enhanceMaterialForOST(THREE, o.material, {
-              rimColor: 0xff4d6d,
-              rimStrength: 0.52,
-              rimPower: 2.3,
-              ostMode,
-              envMap,
-            });
-          }
-        });
-        boardGroup.add(em);
-
-        const badge = createFloatingBadge(THREE, 0.72, 0.28);
-        badge.mesh.name = `enemy-badge-${i}`;
-        badge.mesh.position.set(LANE_XS[i], 1.24, ENEMY_ROW_Z);
-        badge.update(`⚔ ${eSpec.atk}`, "#ff4d6d", "#ffe3e8");
-        boardGroup.add(badge.mesh);
-
-        enemyVisuals[i] = { spec: eSpec, mesh: em, badge, lunge: 0, flash: 0 };
-      }
-    }
-  }
-
-  function clearRewardVisuals() {
-    clearInteractables(rewardVisuals);
-    rewardVisuals = [];
-  }
-
-  function rebuildRewardVisuals() {
-    clearRewardVisuals();
-    if (state.phase !== "reward" || !state.rewardChoices || state.rewardChoices.length === 0) return;
-
-    const xs = [-0.94, 0.08, 1.10];
-    for (let i = 0; i < state.rewardChoices.length; i++) {
-      const rew = state.rewardChoices[i];
-      const spec = {
-        cacheKey: rew.id,
-        nameZh: rew.titleZh,
-        badge: rew.badge,
-        accent: rew.accent,
-        sigil: rew.sigil,
-        cost: rew.type === "card" ? CARD_DEFS[rew.cardId]?.cost : undefined,
-        atk: rew.type === "card" ? CARD_DEFS[rew.cardId]?.atk : undefined,
-        foilHue: 0.12 + i * 0.28,
-        rare: true,
-      };
-      const cardObj = cardFactory.createCardMesh(spec, {
-        name: `reward-card-${i}`,
-        scale: 1.18,
+    const xs = [-1.25, 0.0, 1.25];
+    state.workshopOffers.forEach((offer, idx) => {
+      const basePos = new THREE.Vector3(xs[idx], 0.92, 0.15);
+      const cm = cardFactory.createWorkshopCardMesh(offer, {
+        name: `workshop-offer-${idx}`,
+        scale: 1.06,
       });
-      const basePos = new THREE.Vector3(xs[i], 1.18, 0.18);
-      cardObj.group.position.copy(basePos);
-      cardObj.group.rotation.set(-0.24, -(i - 1) * 0.12, 0);
-      rewardGroup.add(cardObj.group);
+      cm.group.position.copy(basePos);
+      cm.group.rotation.set(-0.22, (1 - idx) * 0.14, 0);
+      workshopGroup.add(cm.group);
 
-      const it = ctx.add(cardObj.group, { near: true, far: true, highlight: true });
-      const rec = { index: i, reward: rew, card: cardObj, interactable: it, hovered: false, basePos };
+      const it = ctx.add(cm.group, { near: true, far: true, precise: true, highlight: true });
+      const rec = { index: idx, offer, cardMesh: cm, it, hovered: false, basePos };
       it.on("hoverenter", () => {
         rec.hovered = true;
-        audio.playCardFlick(i + 3);
+        eyeTargetLocal.copy(basePos);
       });
-      it.on("hoverexit", () => {
-        rec.hovered = false;
-      });
+      it.on("hoverexit", () => { rec.hovered = false; });
       it.on("tap", () => {
         audio.ensure();
-        claimReward(i);
+        claimWorkshopOffer(idx);
       });
-      rewardVisuals.push(rec);
-    }
+      workshopVisuals.push(rec);
+    });
   }
 
   // ============================================================================
-  // 7. CARD SELECTION, SMART PLACEMENT & SYNERGY TRIGGERS
+  // 8. PLAYER ACTIONS (Play, Recall, Burn in Brazier, Blood Pact, Smart Auto)
   // ============================================================================
-  function pickBestEmptySlot(cardId) {
-    const empty = [];
+  function findFirstOpenSlot() {
     for (let i = 0; i < 4; i++) {
-      if (!state.playerSlots[i]) empty.push(i);
+      if (i !== state.lockedSlot && !state.playSlots[i]) return i;
     }
-    if (empty.length === 0) return -1;
-
-    const def = CARD_DEFS[cardId];
-    // Quicksilver loves sitting right next to an already-placed attacker!
-    if (def?.kind === "adjacent_x2") {
-      let best = empty[0];
-      let bestScore = -1;
-      for (const s of empty) {
-        let sc = 0;
-        if (s > 0 && state.playerSlots[s - 1]) sc += (CARD_DEFS[state.playerSlots[s - 1].cardId]?.atk || 0) + 2;
-        if (s < 3 && state.playerSlots[s + 1]) sc += (CARD_DEFS[state.playerSlots[s + 1].cardId]?.atk || 0) + 2;
-        if (sc > bestScore) {
-          bestScore = sc;
-          best = s;
-        }
-      }
-      return best;
-    }
-    // Jade Aegis loves blocking the strongest enemy lane!
-    if (def?.kind === "shield") {
-      let best = empty[0];
-      let bestAtk = -1;
-      for (const s of empty) {
-        const ea = state.enemySlots[s]?.atk || 0;
-        if (ea > bestAtk) {
-          bestAtk = ea;
-          best = s;
-        }
-      }
-      return best;
-    }
-    // Attackers prefer center lanes (1, 2) so Quicksilver can buff them from either side!
-    for (const pref of [1, 2, 0, 3]) {
-      if (empty.includes(pref)) return pref;
-    }
-    return empty[0];
+    return -1;
   }
 
   function playHandCardToSlot(handIndex, laneIdx) {
     if (state.phase !== "play") return false;
     if (handIndex < 0 || handIndex >= state.hand.length) return false;
-    if (laneIdx < 0 || laneIdx > 3 || state.playerSlots[laneIdx]) return false;
-
-    const entry = state.hand[handIndex];
-    const def = CARD_DEFS[entry.cardId];
-    if (!def) return false;
-
-    if (state.aether < def.cost) {
-      state.bannerText = `以太不足！需要 ${def.cost} 点以太（当前 ${state.aether}）`;
+    if (laneIdx < 0 || laneIdx > 3) return false;
+    if (laneIdx === state.lockedSlot) {
+      state.bannerText = "玄铁锁链封死了第 4 槽！仅可布置前 3 槽阵式！";
       state.bannerTone = "warn";
       audio.playWarn();
       onStateChange?.();
       return false;
     }
+    if (state.playSlots[laneIdx]) return false;
 
-    // Commit placement
-    state.aether -= def.cost;
-    state.hand.splice(handIndex, 1);
-    state.playerSlots[laneIdx] = entry;
+    const [card] = state.hand.splice(handIndex, 1);
+    state.playSlots[laneIdx] = card;
     state.selectedHandIndex = -1;
 
-    // Immediate "on-play" Surge effects (draw + gain aether!)
-    if (def.drawCount) drawCards(def.drawCount, false);
-    if (def.gainAether) state.aether = Math.min(state.maxAether + 2, state.aether + def.gainAether);
+    const suit = SUITS[card.suit];
+    audio.playCardSlam();
+    vfx.spawnBurst(LANE_XS[laneIdx], 0.22, PLAY_ROW_Z, suit.hex, 18, 2.0, 0.95);
+    vfx.spawnRing(LANE_XS[laneIdx], 0.06, PLAY_ROW_Z, suit.hex, 1.05, 0.36);
 
-    // Spawn placed card (flat:true -> 1 draw call) & popping 3D Golem construct
-    const cardObj = cardFactory.createCardMesh(entry.cardId, {
-      name: `board-card-${laneIdx}`,
-      scale: 0.94,
-      flat: true,
-    });
-    cardObj.group.position.set(LANE_XS[laneIdx], 0.032, PLAYER_ROW_Z);
-    cardObj.group.rotation.set(-Math.PI * 0.5, 0, 0);
-    cardObj.group.traverse((o) => {
-      o.userData.noCollider = true;
-      o.userData.noHighlight = true;
-    });
-    boardGroup.add(cardObj.group);
-
-    const tok = spawnConstructToken(entry.cardId, laneIdx);
-    slotVisuals[laneIdx] = { uid: entry.uid, cardId: entry.cardId, card: cardObj, tok, lunge: 0, highlightBoost: 1.0 };
-
-    audio.playCardSlam(LANE_XS[laneIdx], PLAYER_ROW_Z);
-    vfx.spawnBurst(LANE_XS[laneIdx], 0.25, PLAYER_ROW_Z, def.tokenTint || 0xffd166, 20, 2.1, 1.0);
-    vfx.spawnRing(LANE_XS[laneIdx], 0.07, PLAYER_ROW_Z, def.tokenTint || 0xffd166, 1.15, 0.42);
-
-    state.bannerText = `已打出「${def.nameZh}」(${def.tagZh}) · 剩余以太 ${state.aether}`;
-    state.bannerTone = "emerald";
-
+    rebuildBoardVisuals();
     rebuildHandVisuals();
+    updateLiveFormulaPreview();
+
+    const played = state.playSlots.filter(Boolean);
+    const f = evaluateFormula(played);
+    state.bannerText = `已布阵「${f.nameZh}」(${played.length}张) · 点黄铜手铃[Space]破标！`;
+    state.bannerTone = "emerald";
     onStateChange?.();
     return true;
   }
 
-  function triggerHandSlot(handIndex) {
-    if (state.phase === "reward") {
-      claimReward(handIndex);
+  function triggerHandCard(handIndex) {
+    if (state.phase === "workshop") {
+      claimWorkshopOffer(handIndex);
       return;
     }
     if (state.phase !== "play") return;
     if (handIndex < 0 || handIndex >= state.hand.length) return;
 
-    // Clicking or pressing an already-selected card smartly auto-places it into the optimal slot!
     if (state.selectedHandIndex === handIndex) {
-      const slot = pickBestEmptySlot(state.hand[handIndex].cardId);
-      if (slot >= 0) {
-        playHandCardToSlot(handIndex, slot);
+      const open = findFirstOpenSlot();
+      if (open >= 0) {
+        playHandCardToSlot(handIndex, open);
       } else {
-        state.bannerText = "4 格铭文槽已满！点击右侧黄铜手铃结算连击！";
+        state.bannerText = "阵位已满！拍响右侧黄铜手铃 [Space] 引爆连击！";
         state.bannerTone = "gold";
         audio.playWarn();
         onStateChange?.();
@@ -798,547 +781,747 @@ export function createSimulation({
     }
 
     state.selectedHandIndex = handIndex;
-    const def = CARD_DEFS[state.hand[handIndex].cardId];
-    state.bannerText = `已选「${def.nameZh}」(${def.tagZh}) · 点空槽放置或再点一次智能落位`;
+    const c = state.hand[handIndex];
+    const suit = SUITS[c.suit];
+    state.bannerText = `已选 ${suit.symbol}${suit.nameZh} ${c.rank} · 再点入阵 / 点火盆焚烧换牌`;
     state.bannerTone = "gold";
     audio.playCardFlick(handIndex);
     onStateChange?.();
   }
 
-  function onSlotTapped(laneIdx) {
+  function onPlaySlotTapped(laneIdx) {
     if (state.phase !== "play") return;
-
-    // If a hand card is selected and slot is empty, place it there!
-    if (state.selectedHandIndex >= 0 && !state.playerSlots[laneIdx]) {
+    if (laneIdx === state.lockedSlot) {
+      state.bannerText = "玄铁诅咒锁链封死了第 4 槽！";
+      state.bannerTone = "warn";
+      audio.playWarn();
+      onStateChange?.();
+      return;
+    }
+    if (state.selectedHandIndex >= 0 && !state.playSlots[laneIdx]) {
       playHandCardToSlot(state.selectedHandIndex, laneIdx);
       return;
     }
-
-    // If slot is empty and no card selected, try placing the first affordable card
-    if (!state.playerSlots[laneIdx] && state.selectedHandIndex < 0) {
-      const affordIdx = state.hand.findIndex((h) => (CARD_DEFS[h.cardId]?.cost || 0) <= state.aether);
-      if (affordIdx >= 0) {
-        playHandCardToSlot(affordIdx, laneIdx);
-      }
+    if (state.playSlots[laneIdx] && state.hand.length < MAX_HAND_SIZE) {
+      const card = state.playSlots[laneIdx];
+      state.playSlots[laneIdx] = null;
+      state.hand.push(card);
+      audio.playCardFlick(1);
+      rebuildBoardVisuals();
+      rebuildHandVisuals();
+      updateLiveFormulaPreview();
+      state.bannerText = "已撤回桌面卡牌至手牌";
+      state.bannerTone = "gold";
+      onStateChange?.();
       return;
     }
-
-    // Clicking an occupied slot during play recalls it back to hand & refunds Aether
-    if (state.playerSlots[laneIdx] && state.hand.length < MAX_HAND_SIZE) {
-      const removed = state.playerSlots[laneIdx];
-      const def = CARD_DEFS[removed.cardId];
-      // Only recall non-draw cards cleanly to avoid infinite draw exploit
-      if (!def?.drawCount) {
-        state.playerSlots[laneIdx] = null;
-        state.aether = Math.min(state.maxAether + 2, state.aether + (def?.cost || 0));
-        state.hand.push(removed);
-        state.bannerText = `已收回「${def.nameZh}」，以太已返还`;
-        state.bannerTone = "info";
-        audio.playCardFlick(2);
-        rebuildBoardVisuals();
-        rebuildHandVisuals();
-        onStateChange?.();
-      }
+    if (!state.playSlots[laneIdx] && state.hand.length > 0) {
+      playHandCardToSlot(0, laneIdx);
     }
   }
 
-  function smartPlayNextCard() {
+  function recallAllSlots() {
     if (state.phase !== "play") return false;
-    const affordIdx = state.hand.findIndex((h) => (CARD_DEFS[h.cardId]?.cost || 0) <= state.aether);
-    if (affordIdx < 0) {
-      state.bannerText = "以太已耗尽，点击黄铜手铃引爆结算！";
+    let moved = false;
+    for (let i = 0; i < 4; i++) {
+      if (state.playSlots[i]) {
+        state.hand.push(state.playSlots[i]);
+        state.playSlots[i] = null;
+        moved = true;
+      }
+    }
+    if (moved) {
+      audio.playCardFlick(0);
+      rebuildBoardVisuals();
+      rebuildHandVisuals();
+      updateLiveFormulaPreview();
+      state.bannerText = "已收回全部入阵牌";
       state.bannerTone = "gold";
+      onStateChange?.();
+    }
+    return moved;
+  }
+
+  function burnHandIndex(handIndex) {
+    if (state.phase !== "play") return false;
+    if (state.discardsLeft <= 0) {
+      state.bannerText = "本关幽火弃牌次数已耗尽！";
+      state.bannerTone = "warn";
       audio.playWarn();
       onStateChange?.();
       return false;
     }
-    const slot = pickBestEmptySlot(state.hand[affordIdx].cardId);
-    if (slot < 0) return false;
-    return playHandCardToSlot(affordIdx, slot);
-  }
+    if (handIndex < 0 || handIndex >= state.hand.length) return false;
 
-  function recallLastCard() {
-    if (state.phase !== "play") return false;
-    for (let i = 3; i >= 0; i--) {
-      const entry = state.playerSlots[i];
-      if (entry && !CARD_DEFS[entry.cardId]?.drawCount) {
-        onSlotTapped(i);
-        return true;
-      }
-    }
-    return false;
-  }
-
-  // ============================================================================
-  // 8. BELL STRIKE & STEP-BY-STEP BALATRO COMBO + SCALES SETTLEMENT
-  // ============================================================================
-  function ringBell() {
-    if (state.phase !== "play") return false;
-
-    bellShake = 1.0;
-    audio.playBellRing(BELL_POS[0], BELL_POS[2]);
-    vfx.spawnRing(BELL_POS[0], 0.14, BELL_POS[2], 0xffd166, 2.2, 0.55);
-    vfx.spawnBurst(BELL_POS[0], 0.85, BELL_POS[2], 0xffdf70, 26, 2.4, 1.1);
-
-    state.phase = "resolving";
+    const [burned] = state.hand.splice(handIndex, 1);
+    state.discardPile.push(burned);
+    state.discardsLeft--;
+    state.totalBurned++;
     state.selectedHandIndex = -1;
+    drawCards(1);
 
-    // Precompute lane-by-lane combo resolution plan for dramatic sequential explosions!
-    const laneAtks = [0, 0, 0, 0];
-    const shieldedLanes = [false, false, false, false];
-    let directBonusWeights = 0;
-    let totalCardsPlayed = 0;
+    audio.playBrazierBurn();
+    vfx.spawnBurst(BRAZIER_POS[0], 0.78, BRAZIER_POS[2], 0x9b5cff, 28, 2.4, 1.15, 1.2);
+    vfx.spawnBurst(BRAZIER_POS[0], 0.85, BRAZIER_POS[2], 0x22e8ff, 14, 2.0, 0.9, 0.8);
+    vfx.spawnRing(BRAZIER_POS[0], 0.68, BRAZIER_POS[2], 0x9b5cff, 1.25, 0.45);
+    maskAgitation = Math.max(maskAgitation, 0.45);
 
-    for (let i = 0; i < 4; i++) {
-      const s = state.playerSlots[i];
-      if (!s) continue;
-      totalCardsPlayed++;
-      const d = CARD_DEFS[s.cardId];
-      laneAtks[i] = d.atk || 0;
-      if (d.kind === "shield") shieldedLanes[i] = true;
-      if (d.directWeights) directBonusWeights += d.directWeights;
-    }
-
-    // Build ordered animation beats (each played slot triggers its own punchy combo reveal!)
-    const beats = [];
-    let runningBase = 0;
-    let runningMult = state.relics.includes("mercury_hourglass") ? 2 : 1;
-
-    // First apply Quicksilver adjacent ×2 buffs to neighbor lane attacks
-    const buffedLanes = [...laneAtks];
-    for (let i = 0; i < 4; i++) {
-      const s = state.playerSlots[i];
-      if (s && CARD_DEFS[s.cardId]?.kind === "adjacent_x2") {
-        if (i > 0 && state.playerSlots[i - 1]) buffedLanes[i - 1] *= 2;
-        if (i < 3 && state.playerSlots[i + 1]) buffedLanes[i + 1] *= 2;
-      }
-    }
-
-    for (let i = 0; i < 4; i++) {
-      const s = state.playerSlots[i];
-      if (!s) continue;
-      const d = CARD_DEFS[s.cardId];
-      const effAtk = buffedLanes[i] + (d.kind === "shard" ? totalCardsPlayed : 0);
-      runningBase += effAtk;
-
-      let multTriggered = false;
-      if (d.kind === "adjacent_x2") {
-        multTriggered = true;
-      } else if (d.kind === "global_x2") {
-        runningMult *= 2;
-        multTriggered = true;
-      } else if (d.kind === "shard") {
-        runningMult += 1;
-        multTriggered = true;
-      }
-
-      beats.push({
-        lane: i,
-        cardDef: d,
-        effAtk,
-        runningBase,
-        runningMult,
-        multTriggered,
-      });
-    }
-
-    // Calculate enemy counter-attack (blocked lanes take 0 enemy damage!)
-    let enemyTotalAtk = 0;
-    for (let i = 0; i < 4; i++) {
-      const e = state.enemySlots[i];
-      if (!e) continue;
-      if (shieldedLanes[i]) {
-        runningBase += 1; // Jade Aegis counter-parry +1!
-      } else {
-        enemyTotalAtk += e.atk;
-      }
-    }
-
-    const totalPlayerScore = runningBase * runningMult;
-    const rawDiff = totalPlayerScore - enemyTotalAtk;
-
-    // Convert net damage + direct molten sigils into tangible 24K gold weights tipping the scales!
-    let netWeights = directBonusWeights;
-    if (rawDiff > 0) {
-      netWeights += Math.max(1, Math.round(rawDiff / 2.6));
-    } else if (rawDiff < 0) {
-      netWeights -= Math.max(1, Math.round(Math.abs(rawDiff) / 3.0));
-    }
-    netWeights = Math.max(-5, Math.min(5, netWeights));
-
-    state.lastBaseDamage = runningBase;
-    state.lastMultiplier = runningMult;
-    state.lastComboScore = totalPlayerScore;
-    state.lastNetWeights = netWeights;
-
-    resolveState = {
-      stage: "beats", // "beats" -> "weights" -> "finish"
-      beats,
-      beatIdx: 0,
-      timer: 0.14,
-      enemyTotalAtk,
-      totalPlayerScore,
-      netWeights,
-      weightsSpawned: 0,
-      weightsTotal: Math.abs(netWeights),
-      toEnemy: netWeights > 0,
-    };
-
-    state.bannerText = `黄铜手铃已响！引爆连击倍率 ×${runningMult}...`;
-    state.bannerTone = "gold";
+    rebuildHandVisuals();
+    updateRightBadges();
+    state.bannerText = `幽火焚牌换新成功！（累计焚烧 ${state.totalBurned} 张）`;
+    state.bannerTone = "violet";
     onStateChange?.();
     return true;
   }
 
-  function openRewardDraft() {
-    state.phase = "reward";
-    // Clear defeated board constructs & old round cards so the 3 floating gilded reward cards take center stage (and draw calls stay low!)
-    state.playerSlots = [null, null, null, null];
-    state.enemySlots = [null, null, null, null];
+  function burnSelectedCard() {
+    if (state.phase !== "play") return false;
+    const idx = state.selectedHandIndex >= 0 ? state.selectedHandIndex : state.hand.length - 1;
+    return burnHandIndex(idx);
+  }
 
-    // Pick 3 distinct rewards (preferring unowned relics + radiant foil cards)
-    const avail = REWARD_POOL.filter((r) => !(r.type === "relic" && state.relics.includes(r.relicId)));
-    shuffleInPlace(avail);
-    state.rewardChoices = avail.slice(0, 3);
+  function triggerBloodPact() {
+    if (state.phase !== "play") return false;
+    if (!state.bloodPactAvailable || state.bloodPactActiveThisHand) {
+      state.bannerText = state.bloodPactActiveThisHand ? "猩红血珀 ×2 豪赌已点燃！" : "本关血珀典当已使用！";
+      state.bannerTone = "warn";
+      audio.playWarn();
+      onStateChange?.();
+      return false;
+    }
 
-    audio.playOutcome(true);
-    vfx.spawnBurst(0, 1.1, 0, 0xffd166, 48, 3.2, 1.3);
-    vfx.spawnRing(0, 0.12, 0, 0xffd166, 2.8, 0.7);
+    state.bloodPactAvailable = false;
+    state.bloodPactActiveThisHand = true;
+    state.bloodPactsUsed++;
+    // Raise obsidian target by +25% in exchange for +2 draw & final x2 multiplier!
+    state.targetScore = Math.round((state.targetScore * 1.25) / 10) * 10;
+    drawCards(2);
 
-    const master = MASTERS[Math.min(state.stageIndex, MASTERS.length - 1)];
-    state.bannerText = `压垮「${master.nameZh}」！三选一炼金赏赐（点卡或按1-3）`;
-    state.bannerTone = "gold";
+    audio.playBloodPact();
+    vfx.spawnBurst(BLOOD_PACT_POS[0], 0.55, BLOOD_PACT_POS[2], 0xff2848, 30, 2.5, 1.1);
+    vfx.spawnRing(BLOOD_PACT_POS[0], 0.14, BLOOD_PACT_POS[2], 0xff2848, 1.5, 0.52);
 
-    comboBanner.set("STAGE CLEARED!", "选择一份炼金赏赐晋级下一关", "#3de8c4");
-    bannerFadeTimer = 2.4;
+    // Launch crimson blood-amber orb arcing into the Obsidian Target Pan!
+    const gemOrb = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.16, 0),
+      new THREE.MeshBasicMaterial({ color: 0xff2442 })
+    );
+    gemOrb.userData.noCollider = true;
+    gemOrb.userData.noHighlight = true;
+    stageLogical.add(gemOrb);
+    flyingProjectiles.push({
+      mesh: gemOrb,
+      sx: BLOOD_PACT_POS[0], sy: 0.62, sz: BLOOD_PACT_POS[2],
+      tx: SCALES_POS[0] + 0.80, ty: 1.22, tz: SCALES_POS[2] + 0.18,
+      t: 0, dur: 0.48, kind: "blood",
+    });
+
+    maskAgitation = 0.85;
+    rebuildHandVisuals();
+    updateScalesTarget(false);
+    updateRightBadges();
+    updateLiveFormulaPreview();
+
+    state.bannerText = `🩸 血珀豪赌！目标升至 ${state.targetScore}，补抽2牌且本手最终 ×2！`;
+    state.bannerTone = "warn";
+    onStateChange?.();
+    return true;
+  }
+
+  /**
+   * Smart Balatro Best-Hand Assistant: finds the highest-scoring legal 1–4 card combo in hand and slots it!
+   */
+  function smartPlayBestHand() {
+    if (state.phase !== "play") return false;
+    recallAllSlots();
+    const maxSlots = state.lockedSlot >= 0 ? 3 : 4;
+    const avail = state.hand;
+    if (avail.length === 0) return false;
+
+    let bestSubset = [0];
+    let bestScore = -1;
+
+    const n = avail.length;
+    const pickLimit = Math.min(maxSlots, n);
+
+    function search(start, picked) {
+      if (picked.length > 0) {
+        const fakePlayed = picked.map((idx, k) => ({ lane: k, card: avail[idx] }));
+        const plan = buildComboPlan(fakePlayed, state, false);
+        if (plan.totalScore > bestScore) {
+          bestScore = plan.totalScore;
+          bestSubset = [...picked];
+        }
+      }
+      if (picked.length >= pickLimit) return;
+      for (let i = start; i < n; i++) {
+        picked.push(i);
+        search(i + 1, picked);
+        picked.pop();
+      }
+    }
+    search(0, []);
+
+    // Place chosen cards by UID so index shifts never mis-pick
+    const uids = bestSubset.map((idx) => avail[idx].uid);
+    for (const uid of uids) {
+      const hIdx = state.hand.findIndex((c) => c.uid === uid);
+      const open = findFirstOpenSlot();
+      if (hIdx >= 0 && open >= 0) {
+        playHandCardToSlot(hIdx, open);
+      }
+    }
+    return true;
+  }
+
+  // ============================================================================
+  // 9. RING BRASS BELL — DOMINO BALATRO COMBO RESOLUTION & OBSIDIAN SHATTER!
+  // ============================================================================
+  function launchGoldIngot(startX, startZ, heavy = false) {
+    if (!weightGeo) return;
+    const m = new THREE.Mesh(weightGeo, weightMat);
+    m.scale.setScalar(heavy ? 1.55 : 1.15);
+    m.userData.noCollider = true;
+    m.userData.noHighlight = true;
+    stageLogical.add(m);
+    flyingProjectiles.push({
+      mesh: m,
+      sx: startX, sy: 0.42, sz: startZ,
+      tx: SCALES_POS[0] - 0.78, ty: 1.28, tz: SCALES_POS[2] - 0.18,
+      t: 0, dur: 0.42, kind: heavy ? "heavy_gold" : "gold",
+    });
+  }
+
+  function ringBell() {
+    if (state.phase !== "play") return false;
+    const played = [];
+    for (let i = 0; i < 4; i++) {
+      if (state.playSlots[i]) played.push({ lane: i, card: state.playSlots[i] });
+    }
+    if (played.length === 0) {
+      // Friendly assist: auto-pick best hand if bell rung with empty altar? Better: warn clearly!
+      state.bannerText = "请先放至少 1 张炼金牌入阵，再敲响黄铜手铃！";
+      state.bannerTone = "warn";
+      audio.playWarn();
+      onStateChange?.();
+      return false;
+    }
+
+    bellShake = 1.0;
+    audio.playBellRing();
+    vfx.spawnRing(BELL_POS[0], 0.14, BELL_POS[2], 0xffd166, 2.1, 0.55);
+    vfx.spawnBurst(BELL_POS[0], 0.85, BELL_POS[2], 0xffdf70, 26, 2.3, 1.05);
+
+    const plan = buildComboPlan(played, state, true);
+    state.phase = "resolving";
+    state.selectedHandIndex = -1;
+    state.handsLeft = Math.max(0, state.handsLeft - 1);
+
+    resolveState = {
+      plan,
+      beatIdx: 0,
+      timer: 0.12,
+      doneDelay: 0.72,
+      finished: false,
+      pitchStep: 0,
+    };
+
+    onStateChange?.();
+    return true;
+  }
+
+  function finishResolution(plan) {
+    state.lastComboScore = plan.totalScore;
+    state.lastFormulaName = plan.formula.nameZh;
+    state.lastFinalChips = plan.finalChips;
+    state.lastFinalMult = plan.finalMult;
+    state.roundScore += plan.totalScore;
+    state.totalRunScore += plan.totalScore;
+    if (plan.totalScore > state.bestHandScore) state.bestHandScore = plan.totalScore;
+    state.bloodPactActiveThisHand = false;
+
+    // Remove shattered glass cards permanently from masterDeck & discard intact cards
+    for (let i = 0; i < 4; i++) {
+      const c = state.playSlots[i];
+      if (!c) continue;
+      if (plan.shatteredUids.includes(c.uid)) {
+        state.shatteredCount++;
+        state.masterDeck = state.masterDeck.filter((m) => m.uid !== c.uid);
+      } else {
+        state.discardPile.push(c);
+      }
+      state.playSlots[i] = null;
+    }
+
+    // Launch tiered 24K gold ingots proportional to score into Player Pan!
+    const ingotsToLaunch = plan.totalScore >= 1000 ? 4 : plan.totalScore >= 300 ? 3 : 2;
+    for (let k = 0; k < ingotsToLaunch; k++) {
+      launchGoldIngot(LANE_XS[k % 4], PLAY_ROW_Z, plan.totalScore >= 1000 && k === ingotsToLaunch - 1);
+    }
+
+    const wonAnte = state.roundScore >= state.targetScore;
+    if (wonAnte) {
+      state.obsidianShattered = true;
+      state.goldCoins += 4 + state.handsLeft * 2;
+      maskAgitation = 1.4;
+      audio.playObsidianBreak();
+      vfx.spawnBurst(SCALES_POS[0] + 0.80, 1.35, SCALES_POS[2] + 0.18, 0xff3b5c, 28, 3.0, 1.25);
+      vfx.spawnBurst(SCALES_POS[0] + 0.80, 1.45, SCALES_POS[2] + 0.18, 0xffdf70, 36, 3.2, 1.35);
+      vfx.spawnRing(SCALES_POS[0], 1.25, SCALES_POS[2], 0xffd166, 2.8, 0.75);
+
+      comboBanner.set(
+        `⚖ 镇秤破标! +${plan.totalScore}`,
+        `${plan.formula.nameZh} · 黑曜大秤砣当场爆裂!`,
+        "#ffe066"
+      );
+      comboBanner.mat.opacity = 1;
+      bannerFadeTimer = 0;
+
+      if (state.ante === 3 && !state.endlessUnlocked) {
+        state.endlessUnlocked = true;
+        state.phase = "victory";
+        state.bannerText = `🏆 黄金大宗师俯首！总分 ${state.totalRunScore.toLocaleString()} · 可启无尽升天！`;
+        state.bannerTone = "emerald";
+      } else {
+        openWorkshop();
+      }
+    } else if (state.handsLeft <= 0) {
+      state.phase = "defeat";
+      maskAgitation = 0.7;
+      audio.playWarn();
+      comboBanner.set("DEFEAT · 天平倾覆", `得分 ${state.roundScore} / 目标 ${state.targetScore}`, "#ff4d6d");
+      comboBanner.mat.opacity = 1;
+      state.bannerText = `手牌耗尽未破标（差 ${state.targetScore - state.roundScore} 分）· 点 Reset 再战！`;
+      state.bannerTone = "warn";
+    } else {
+      // Boss Ante 3 Greed & Glass Curse between non-lethal hands!
+      const cfg = getAnteConfig(state.ante);
+      let bossMsg = "";
+      if (cfg.greedRate > 0) {
+        state.targetScore = Math.round((state.targetScore * (1 + cfg.greedRate)) / 10) * 10;
+        bossMsg = ` · 贪婪秤砣增重至 ${state.targetScore}!`;
+        vfx.spawnRing(SCALES_POS[0] + 0.80, 1.2, SCALES_POS[2] + 0.18, 0xff2848, 1.6, 0.5);
+      }
+      state.phase = "play";
+      drawCards(MAX_HAND_SIZE - state.hand.length);
+      if (cfg.glassCurse && state.hand.length > 0) {
+        const targetCard = state.hand.find((c) => c.coating === "none") || state.hand[0];
+        targetCard.coating = "glass";
+        const mRef = state.masterDeck.find((m) => m.uid === targetCard.uid);
+        if (mRef) mRef.coating = "glass";
+        bossMsg += " · 手牌被诅咒化作脆璃(×2.2)!";
+      }
+      state.bannerText = `+${plan.totalScore} 分！累计 ${state.roundScore}/${state.targetScore}${bossMsg}`;
+      state.bannerTone = "gold";
+      bannerFadeTimer = 2.2;
+    }
 
     rebuildBoardVisuals();
     rebuildHandVisuals();
-    rebuildRewardVisuals();
+    rebuildWorkshopVisuals();
+    updateScalesTarget(false);
+    updateRightBadges();
     onStateChange?.();
   }
 
-  function claimReward(choiceIdx) {
-    if (state.phase !== "reward") return false;
-    const rew = state.rewardChoices[choiceIdx];
-    if (!rew) return false;
+  // ============================================================================
+  // 10. INTER-ANTE OCCULT ALCHEMY WORKSHOP (3 Ritual Choices!)
+  // ============================================================================
+  function openWorkshop() {
+    state.phase = "workshop";
+    state.workshopClaimed = false;
 
-    if (rew.type === "card") {
-      const copies = rew.copies || 1;
-      for (let i = 0; i < copies; i++) state.deck.push(rew.cardId);
-    } else if (rew.type === "relic" && !state.relics.includes(rew.relicId)) {
-      state.relics.push(rew.relicId);
+    const unownedRelics = ALL_RELIC_IDS.filter((id) => !state.relics.includes(id));
+    const pickRelicId = unownedRelics.length > 0
+      ? unownedRelics[state.ante % unownedRelics.length]
+      : ALL_RELIC_IDS[(state.ante + 2) % ALL_RELIC_IDS.length];
+    const rdef = RELIC_DEFS[pickRelicId];
+
+    // Pick a crisp coating forge offer & a deck-thinning sacrifice offer
+    const coatChoice = state.ante % 2 === 1 ? "crimson" : "glass";
+    const coatInfo = COATINGS[coatChoice];
+
+    state.workshopOffers = [
+      {
+        id: `ws_relic_${pickRelicId}`,
+        kind: "relic",
+        relicId: pickRelicId,
+        categoryZh: "3D 圣物雕像 · JOKER",
+        titleZh: rdef.nameZh,
+        badge: rdef.shortDesc,
+        subZh: state.relics.length < MAX_RELIC_SLOTS ? "摆上桌沿永久生效" : "替换最右侧圣物",
+        accent: rdef.accent,
+        sigil: "star",
+      },
+      {
+        id: `ws_coat_${coatChoice}`,
+        kind: "coat",
+        coatingId: coatChoice,
+        categoryZh: "火盆炼金镀膜",
+        titleZh: `${coatInfo.nameZh}升阶 ×2`,
+        badge: `${coatInfo.badge} 永久附魔`,
+        subZh: "为牌库2张高阶牌镀膜",
+        accent: coatInfo.rimColor,
+        sigil: coatChoice === "crimson" ? "sulfur" : "mercury",
+      },
+      {
+        id: "ws_thin_gild",
+        kind: "thin_gild",
+        categoryZh: "密室提纯仪式",
+        titleZh: "焚废镀金",
+        badge: "删2低阶 · +1鎏金",
+        subZh: "精简牌库更易神抽同辉",
+        accent: "#ffd24c",
+        sigil: "aurum",
+      },
+    ];
+
+    state.bannerText = `✨ 破标大捷！点选 1 项炼金密室仪式晋级 Ante ${state.ante + 1}`;
+    state.bannerTone = "emerald";
+  }
+
+  function claimWorkshopOffer(idx) {
+    if (state.phase !== "workshop") return false;
+    const offer = state.workshopOffers[idx];
+    if (!offer) return false;
+
+    if (offer.kind === "relic") {
+      if (!state.relics.includes(offer.relicId)) {
+        if (state.relics.length < MAX_RELIC_SLOTS) {
+          state.relics.push(offer.relicId);
+        } else {
+          state.relics[MAX_RELIC_SLOTS - 1] = offer.relicId;
+        }
+      }
+    } else if (offer.kind === "coat") {
+      const candidates = [...state.masterDeck]
+        .filter((c) => c.coating === "none")
+        .sort((a, b) => b.rank - a.rank);
+      for (let k = 0; k < Math.min(2, candidates.length); k++) {
+        candidates[k].coating = offer.coatingId;
+      }
+    } else if (offer.kind === "thin_gild") {
+      // Remove 2 lowest-rank plain cards & gild the highest plain card!
+      state.masterDeck.sort((a, b) => a.rank - b.rank);
+      let removed = 0;
+      state.masterDeck = state.masterDeck.filter((c) => {
+        if (removed < 2 && c.coating === "none" && state.masterDeck.length - removed > 12) {
+          removed++;
+          return false;
+        }
+        return true;
+      });
+      const high = [...state.masterDeck].sort((a, b) => b.rank - a.rank).find((c) => c.coating === "none");
+      if (high) high.coating = "gilded";
     }
-    state.rewardsClaimed += 1;
 
-    audio.playComboStep(6, true, 0, 0.2);
-    vfx.spawnBurst(0, 1.25, 0.25, 0xffd166, 36, 2.8, 1.2);
-    clearRewardVisuals();
-
-    // Advance to next Alchemy Master!
-    startStage(state.stageIndex + 1, true);
+    state.workshopClaimed = true;
+    audio.playComboStep(8, true);
+    vfx.spawnBurst(0, 1.0, 0.0, 0xffdf70, 34, 2.8, 1.2);
+    startAnte(state.ante + 1);
     return true;
   }
 
-  function finishResolution() {
-    state.turnsCompleted += 1;
-    resolveState = null;
-
-    if (state.scaleBalance >= SCALE_WIN_THRESHOLD) {
-      if (state.stageIndex + 1 >= MASTERS.length) {
-        // GRAND ALCHEMIST VICTORY!
-        state.phase = "victory";
-        state.bannerText = "GRAND ALCHEMIST · 天平主宰！击败全部 3 位炼金大师！";
-        state.bannerTone = "gold";
-        comboBanner.set("GRAND ALCHEMIST!", "天平主宰 · 黄金盛典达成", "#ffd166");
-        bannerFadeTimer = 8.0;
-        audio.playOutcome(true);
-        vfx.spawnBurst(0, 1.4, 0, 0xffd166, 72, 3.6, 1.35);
-        vfx.spawnBurst(SCALES_POS[0], 1.6, SCALES_POS[2], 0x3de8c4, 42, 2.8, 1.2);
-        rebuildHandVisuals();
-        onStateChange?.();
-      } else {
-        openRewardDraft();
-      }
-      return;
-    }
-
-    if (state.scaleBalance <= -SCALE_WIN_THRESHOLD) {
-      state.phase = "defeat";
-      state.bannerText = "青铜天平向己方倾覆 · 点击 Reset 重燃炼金炉！";
-      state.bannerTone = "warn";
-      comboBanner.set("SCALES TIPPED", "天平倾覆 · 再战炼金大师", "#ff5c78");
-      bannerFadeTimer = 6.0;
-      audio.playOutcome(false);
-      rebuildHandVisuals();
-      onStateChange?.();
-      return;
-    }
-
-    beginNextTurn();
+  function startEndlessAnte() {
+    state.endlessUnlocked = true;
+    openWorkshop();
+    rebuildHandVisuals();
+    rebuildWorkshopVisuals();
+    onStateChange?.();
   }
 
   // ============================================================================
-  // 9. FRAME UPDATE LOOP (6DoF Card Hover, Spring Scales, Parabolic Weights, VFX)
-  // ============================================================================
-  function update(dt, t) {
-    // 1. Update slot rune animations (show only when selecting target or occupied -> keeps draw calls minimal!)
-    for (let i = 0; i < 4; i++) {
-      const pf = playerSlotFrames[i];
-      const occupied = Boolean(state.playerSlots[i]);
-      const showHint = state.selectedHandIndex >= 0 && !occupied && state.phase === "play";
-      pf.mesh.visible = showHint;
-      if (showHint) {
-        pf.uniforms.uTime.value = t;
-        pf.uniforms.uColor.value.setHex(ALCHEMY_PALETTE.slotSelected);
-        pf.uniforms.uBoost.value = 1.05 + 0.25 * Math.sin(t * 7.0);
-      }
-    }
-
-    // 2. Smoothly animate hand fan cards (1.32x hover zoom + tilt toward viewer + foil time)
-    for (const h of handVisuals) {
-      const selected = h.index === state.selectedHandIndex;
-      const active = h.hovered || selected;
-      const targetScale = selected ? 1.34 : h.hovered ? 1.32 : 1.0;
-      const targetY = h.basePos.y + (selected ? 0.36 : h.hovered ? 0.28 : 0);
-      const targetZ = h.basePos.z - (selected ? 0.22 : h.hovered ? 0.16 : 0);
-      const targetRx = h.baseRot.x + (active ? 0.22 : 0);
-
-      const lerpK = Math.min(1, dt * 13.0);
-      h.curScale += (targetScale - h.curScale) * lerpK;
-      h.curPos.x += (h.basePos.x - h.curPos.x) * lerpK;
-      h.curPos.y += (targetY - h.curPos.y) * lerpK;
-      h.curPos.z += (targetZ - h.curPos.z) * lerpK;
-
-      h.card.group.position.copy(h.curPos);
-      h.card.group.position.y += Math.sin(t * 2.2 + h.index * 0.9) * 0.014;
-      h.card.group.scale.setScalar(h.curScale);
-      h.card.group.rotation.x += (targetRx - h.card.group.rotation.x) * lerpK;
-
-      h.card.uniforms.uTime.value = t;
-      h.card.uniforms.uHover.value += ((h.hovered ? 1 : 0) - h.card.uniforms.uHover.value) * lerpK;
-      h.card.uniforms.uSelected.value += ((selected ? 1 : 0) - h.card.uniforms.uSelected.value) * lerpK;
-    }
-
-    // 3. Animate placed board cards, rising constructs & lunges
-    for (let i = 0; i < 4; i++) {
-      const sv = slotVisuals[i];
-      if (sv) {
-        sv.card.uniforms.uTime.value = t;
-        sv.highlightBoost = Math.max(0, sv.highlightBoost - dt * 1.8);
-        sv.card.uniforms.uSelected.value = sv.highlightBoost;
-        if (sv.tok.pop < 1.0) {
-          sv.tok.pop = Math.min(1.0, sv.tok.pop + dt * 5.2);
-          // Overshoot spring pop-in
-          const s = sv.tok.pop < 0.7 ? (sv.tok.pop / 0.7) * 1.15 : 1.15 - ((sv.tok.pop - 0.7) / 0.3) * 0.15;
-          sv.tok.mesh.scale.setScalar(sv.tok.targetScale * s);
-        }
-        if (sv.lunge > 0) {
-          sv.lunge = Math.max(0, sv.lunge - dt * 3.8);
-          sv.tok.mesh.position.z = PLAYER_ROW_Z - 0.06 - Math.sin(sv.lunge * Math.PI) * 0.52;
-          sv.tok.mesh.position.y = 0.06 + Math.sin(sv.lunge * Math.PI) * 0.24;
-        }
-      }
-      const ev = enemyVisuals[i];
-      if (ev) {
-        ev.mesh.rotation.y = Math.sin(t * 1.6 + i) * 0.08;
-        if (ev.lunge > 0) {
-          ev.lunge = Math.max(0, ev.lunge - dt * 3.5);
-          ev.mesh.position.z = ENEMY_ROW_Z + Math.sin(ev.lunge * Math.PI) * 0.42;
-        }
-        if (ev.flash > 0) {
-          ev.flash = Math.max(0, ev.flash - dt * 4.5);
-          ev.mesh.traverse((o) => {
-            if (o.isMesh && o.material?.userData?.ostUniforms) {
-              o.material.userData.ostUniforms.uFlash.value = ev.flash;
-            }
-          });
-        }
-      }
-    }
-
-    // 4. Animate floating 3D Reward Draft cards
-    for (const r of rewardVisuals) {
-      const targetS = r.hovered ? 1.42 : 1.24;
-      const k = Math.min(1, dt * 11.0);
-      const ns = r.card.group.scale.x + (targetS - r.card.group.scale.x) * k;
-      r.card.group.scale.setScalar(ns);
-      r.card.group.position.y = r.basePos.y + Math.sin(t * 2.4 + r.index * 1.4) * 0.06 + (r.hovered ? 0.14 : 0);
-      r.card.uniforms.uTime.value = t;
-      r.card.uniforms.uHover.value += ((r.hovered ? 1 : 0) - r.card.uniforms.uHover.value) * k;
-      r.card.uniforms.uSelected.value = 0.35 + 0.25 * Math.sin(t * 3.5 + r.index);
-    }
-
-    // 5. Bell strike bounce & acoustic sway
-    if (bellShake > 0) {
-      bellShake = Math.max(0, bellShake - dt * 2.6);
-      bellModel.rotation.z = Math.sin(bellShake * Math.PI * 6.0) * 0.18 * bellShake;
-      bellModel.position.y = Math.sin(bellShake * Math.PI * 2.0) * 0.10 * bellShake;
-    } else {
-      bellModel.rotation.z = 0;
-      bellModel.position.y = 0;
-    }
-
-    // 6. Real second-order damped harmonic spring physics for articulated Brass Scales beam_arm!
-    const stiffness = 36.0;
-    const damping = 5.4;
-    const acc = (scalesPhys.targetAngle - scalesPhys.angle) * stiffness - scalesPhys.vel * damping;
-    scalesPhys.vel += acc * dt;
-    scalesPhys.angle += scalesPhys.vel * dt;
-    scalesPhys.angle = Math.max(-0.56, Math.min(0.56, scalesPhys.angle));
-    applyScalesPose();
-
-    // 7. Parabolic flying 24K gold weights slamming into scale pans!
-    for (let i = flyingWeights.length - 1; i >= 0; i--) {
-      const fw = flyingWeights[i];
-      fw.t += dt / fw.dur;
-      if (fw.t >= 1.0) {
-        // Landed in pan! Add instance to the articulated pan's InstancedMesh (1 draw call for all pan weights!)
-        boardGroup.remove(fw.mesh);
-        if (fw.toEnemy) {
-          scalesPhys.rightCount = Math.min(MAX_PAN_WEIGHTS, (scalesPhys.rightCount || 0) + 1);
-          setPoolCount(panRightPool, scalesPhys.rightCount);
-        } else {
-          scalesPhys.leftCount = Math.min(MAX_PAN_WEIGHTS, (scalesPhys.leftCount || 0) + 1);
-          setPoolCount(panLeftPool, scalesPhys.leftCount);
-        }
-
-        // Apply tangible weight impulse to balance beam!
-        state.scaleBalance = Math.max(
-          -SCALE_WIN_THRESHOLD,
-          Math.min(SCALE_WIN_THRESHOLD, state.scaleBalance + (fw.toEnemy ? 1 : -1))
-        );
-        state.totalWeightsTipped += 1;
-        scalesPhys.vel += fw.toEnemy ? -1.45 : 1.45;
-        updateScalesTargetAngle(false);
-
-        audio.playWeightClang(fw.idx, fw.toEnemy, SCALES_POS[0], SCALES_POS[2]);
-        vfx.spawnBurst(fw.tx, fw.ty + 0.15, fw.tz, fw.toEnemy ? 0xffdf70 : 0xff4d6d, 18, 1.9, 0.95);
-        vfx.spawnRing(fw.tx, fw.ty + 0.05, fw.tz, fw.toEnemy ? 0xffd166 : 0xff4d6d, 0.78, 0.36);
-        onStateChange?.();
-        flyingWeights.splice(i, 1);
-      } else {
-        const u = fw.t;
-        fw.mesh.position.set(
-          fw.sx + (fw.tx - fw.sx) * u,
-          fw.sy + (fw.ty - fw.sy) * u + Math.sin(u * Math.PI) * 1.65,
-          fw.sz + (fw.tz - fw.sz) * u
-        );
-        fw.mesh.rotation.x = u * Math.PI * 2.5;
-        fw.mesh.rotation.z = u * Math.PI * 1.5;
-      }
-    }
-
-    // 8. Step-by-step Combo Resolution Choreographer
-    if (resolveState) {
-      resolveState.timer -= dt;
-      if (resolveState.timer <= 0) {
-        if (resolveState.stage === "beats") {
-          if (resolveState.beatIdx < resolveState.beats.length) {
-            const b = resolveState.beats[resolveState.beatIdx];
-            const sv = slotVisuals[b.lane];
-            if (sv) {
-              sv.lunge = 1.0;
-              sv.highlightBoost = 1.0;
-            }
-            if (enemyVisuals[b.lane]) {
-              enemyVisuals[b.lane].flash = 1.0;
-            }
-            audio.playComboStep(resolveState.beatIdx, b.multTriggered, LANE_XS[b.lane], PLAYER_ROW_Z);
-            vfx.spawnBurst(
-              LANE_XS[b.lane], 0.45, PLAYER_ROW_Z,
-              b.multTriggered ? 0x3de8c4 : 0xffd166,
-              b.multTriggered ? 28 : 18, 2.3, 1.05
-            );
-            vfx.spawnRing(LANE_XS[b.lane], 0.08, PLAYER_ROW_Z, b.multTriggered ? 0xc084fc : 0xffd166, 1.35, 0.42);
-
-            comboBanner.set(
-              `${b.runningBase} × ${b.runningMult} = ${b.runningBase * b.runningMult}`,
-              `${b.cardDef.nameZh} · ${b.cardDef.tagZh}`,
-              b.multTriggered ? "#3de8c4" : "#ffd166"
-            );
-            bannerFadeTimer = 1.8;
-
-            resolveState.beatIdx += 1;
-            resolveState.timer = 0.18;
-          } else {
-            // All player cards exploded -> launch gold weights onto scales!
-            for (let i = 0; i < 4; i++) {
-              if (enemyVisuals[i]) enemyVisuals[i].lunge = 1.0;
-            }
-            const nw = resolveState.netWeights;
-            comboBanner.set(
-              nw > 0 ? `⚖ +${nw} 黄金砝码!` : nw < 0 ? `⚖ ${nw} 承压!` : "⚖ 势均力敌!",
-              `我方 ${resolveState.totalPlayerScore}  vs  敌方 ${resolveState.enemyTotalAtk}`,
-              nw > 0 ? "#ffd166" : nw < 0 ? "#ff5c78" : "#3de8c4"
-            );
-            bannerFadeTimer = 2.0;
-
-            resolveState.stage = "weights";
-            resolveState.timer = 0.10;
-          }
-        } else if (resolveState.stage === "weights") {
-          if (resolveState.weightsSpawned < resolveState.weightsTotal) {
-            const origin = new THREE.Vector3(0, 0.85, resolveState.toEnemy ? 0.35 : -0.45);
-            launchWeightToScale(resolveState.toEnemy, resolveState.weightsSpawned, origin);
-            resolveState.weightsSpawned += 1;
-            resolveState.timer = 0.11;
-          } else if (flyingWeights.length === 0) {
-            resolveState.stage = "finish";
-            resolveState.timer = 0.26;
-          }
-        } else if (resolveState.stage === "finish") {
-          finishResolution();
-        }
-      }
-    }
-
-    // 9. Combo callout banner opacity fade
-    if (bannerFadeTimer > 0) {
-      bannerFadeTimer = Math.max(0, bannerFadeTimer - dt);
-      comboBanner.mat.opacity = Math.min(1, bannerFadeTimer * 2.5);
-    } else {
-      comboBanner.mat.opacity = 0;
-    }
-
-    vfx.update(dt, t);
-  }
-
-  // ============================================================================
-  // 10. IDEMPOTENT HYDRATION ACROSS app.worlds.reload()
+  // 11. HYDRATION (Idempotent across app.worlds.reload()!) & PER-FRAME UPDATE
   // ============================================================================
   function hydrateFromState() {
     if (!state.initialized) {
-      startStage(0, false);
-      return;
+      state.initialized = true;
+      startAnte(1);
+    } else {
+      curseChainMesh.visible = state.lockedSlot >= 0;
+      rebuildRelicShelf();
+      rebuildBoardVisuals();
+      rebuildHandVisuals();
+      rebuildWorkshopVisuals();
+      updatePanIngots(state.goldIngotsOnPan);
+      updateScalesTarget(true);
+      updateRightBadges();
+      if (state.phase === "play") updateLiveFormulaPreview();
+      onStateChange?.();
     }
-    // If reload happened mid-resolution, snap resolution cleanly to play/reward
-    if (state.phase === "resolving") {
-      state.phase = state.scaleBalance >= SCALE_WIN_THRESHOLD ? "reward" : "play";
+  }
+
+  const _camWorld = new THREE.Vector3();
+  const _eyeLocalTarget = new THREE.Vector3();
+
+  function update(dt, t) {
+    // 1. Floating Clockwork Arbiter Mask — bobbing, counter-rotating halos & LIVE EYE TRACKING!
+    maskAgitation = Math.max(0, maskAgitation - dt * 1.1);
+    const haloSpeed = 1.0 + maskAgitation * 5.2;
+    if (haloOuter) haloOuter.rotation.z += dt * 0.28 * haloSpeed;
+    if (haloInner) haloInner.rotation.z -= dt * 0.46 * haloSpeed;
+
+    const shake = maskAgitation > 0.4 ? Math.sin(t * 48) * 0.045 * maskAgitation : 0;
+    maskGroup.position.set(
+      MASK_POS[0] + shake,
+      MASK_POS[1] + Math.sin(t * 1.35) * 0.075,
+      MASK_POS[2]
+    );
+    maskGroup.rotation.y = Math.sin(t * 0.55) * 0.08;
+
+    // Track either active dragged/hovered card or viewer's live head position!
+    const isAnyInteractiveFocus = handVisuals.some((h) => h.hovered || h.dragging);
+    if (!isAnyInteractiveFocus && ctx.app?.camera) {
+      ctx.app.camera.getWorldPosition(_camWorld);
+      stageLogical.worldToLocal(_camWorld);
+      eyeTargetLocal.lerp(_camWorld, Math.min(1, dt * 4.5));
     }
-    audio.setStageIntensity(state.stageIndex);
-    syncScalesWeightsImmediate();
-    rebuildBoardVisuals();
-    rebuildHandVisuals();
-    if (state.phase === "reward") rebuildRewardVisuals();
-    onStateChange?.();
+    if (eyeLeft && eyeRight) {
+      _eyeLocalTarget.copy(eyeTargetLocal).sub(maskGroup.position);
+      const yaw = Math.max(-0.42, Math.min(0.42, Math.atan2(_eyeLocalTarget.x, Math.max(0.8, _eyeLocalTarget.z))));
+      const pitch = Math.max(-0.32, Math.min(0.32, -Math.atan2(_eyeLocalTarget.y, Math.max(0.8, _eyeLocalTarget.z))));
+      eyeLeft.rotation.y += (yaw - eyeLeft.rotation.y) * Math.min(1, dt * 9);
+      eyeLeft.rotation.x += (pitch - eyeLeft.rotation.x) * Math.min(1, dt * 9);
+      eyeRight.rotation.y += (yaw - eyeRight.rotation.y) * Math.min(1, dt * 9);
+      eyeRight.rotation.x += (pitch - eyeRight.rotation.x) * Math.min(1, dt * 9);
+    }
+
+    // 2. Articulated Brass Scales 2nd-order Spring-Damper Physics
+    const springK = 36.0;
+    const damp = 5.4;
+    const accel = (scalesPhys.targetAngle - scalesPhys.angle) * springK - scalesPhys.vel * damp;
+    scalesPhys.vel += accel * dt;
+    scalesPhys.angle = Math.max(-0.56, Math.min(0.56, scalesPhys.angle + scalesPhys.vel * dt));
+    applyScalesPose();
+
+    // 3. Bell Ring Wobble & Right-Side Blood Amber Float
+    if (bellShake > 0) {
+      bellShake = Math.max(0, bellShake - dt * 2.4);
+      bellModel.rotation.z = Math.sin(t * 42) * 0.24 * bellShake;
+    } else {
+      bellModel.rotation.z *= 0.85;
+    }
+    pactModel.visible = state.bloodPactAvailable;
+    if (state.bloodPactAvailable) {
+      pactModel.rotation.y = t * 0.85;
+      pactModel.position.y = Math.sin(t * 2.6) * 0.04;
+    }
+
+    // 4. Relic Statuettes subtle breath + Balatro combo leap & spin!
+    for (const rv of relicVisuals) {
+      if (rv.jump > 0) {
+        rv.jump = Math.max(0, rv.jump - dt * 2.8);
+        rv.spin += dt * 11.0;
+        rv.group.position.y = RELIC_Y + Math.sin(rv.jump * Math.PI) * 0.56;
+        rv.group.rotation.y = rv.spin;
+        rv.group.scale.setScalar(1.0 + Math.sin(rv.jump * Math.PI) * 0.28);
+      } else {
+        rv.group.position.y = RELIC_Y + Math.sin(t * 1.8 + rv.slot) * 0.025;
+        rv.group.rotation.y = Math.sin(t * 0.7 + rv.slot) * 0.14;
+        rv.group.scale.setScalar(1.0);
+      }
+    }
+
+    // 5. Hand Cards: 1.32x hover elevation + smooth spring return when not dragging!
+    for (const h of handVisuals) {
+      h.cardMesh.uniforms.uTime.value = t;
+      const selected = state.selectedHandIndex === h.index;
+      const targetHover = h.hovered || selected || h.dragging ? 1.0 : 0.0;
+      h.cardMesh.uniforms.uHover.value += (targetHover - h.cardMesh.uniforms.uHover.value) * Math.min(1, dt * 12);
+
+      if (!h.dragging) {
+        const tx = h.basePos.x;
+        const ty = h.basePos.y + (selected ? 0.34 : h.hovered ? 0.22 : 0);
+        const tz = h.basePos.z + (selected || h.hovered ? 0.20 : 0);
+        const ts = selected ? 1.18 : h.hovered ? 1.15 : 0.90;
+        const lerpK = Math.min(1, dt * 12);
+        h.curPos.x += (tx - h.curPos.x) * lerpK;
+        h.curPos.y += (ty - h.curPos.y) * lerpK;
+        h.curPos.z += (tz - h.curPos.z) * lerpK;
+        h.curScale += (ts - h.curScale) * lerpK;
+        h.cardMesh.group.position.copy(h.curPos);
+        h.cardMesh.group.rotation.copy(h.baseRot);
+        h.cardMesh.group.scale.setScalar(h.curScale);
+      }
+    }
+
+    // 6. Board Cards & Slot Halos
+    const hasDragging = handVisuals.some((h) => h.dragging) || state.selectedHandIndex >= 0;
+    for (let i = 0; i < 4; i++) {
+      const f = playSlotFrames[i];
+      f.uniforms.uTime.value = t;
+      const sv = slotVisuals[i];
+      if (sv) {
+        sv.cardMesh.uniforms.uTime.value = t;
+        if (sv.pop > 0) {
+          sv.pop = Math.max(0, sv.pop - dt * 3.2);
+          sv.cardMesh.group.position.y = 0.042 + Math.sin(sv.pop * Math.PI) * 0.32;
+          sv.cardMesh.uniforms.uFlash.value = sv.pop;
+        } else {
+          sv.cardMesh.group.position.y = 0.042;
+          sv.cardMesh.uniforms.uFlash.value = 0;
+        }
+        f.mesh.visible = true;
+        f.uniforms.uColor.value.setHex(0xffd166);
+        f.uniforms.uBoost.value = 0.55;
+      } else if (hasDragging && i !== state.lockedSlot && state.phase === "play") {
+        f.mesh.visible = true;
+        f.uniforms.uColor.value.setHex(0x24e59c);
+        f.uniforms.uBoost.value = 0.85;
+      } else {
+        f.mesh.visible = false;
+      }
+    }
+
+    // 7. Workshop Floating Cards
+    for (const w of workshopVisuals) {
+      w.cardMesh.uniforms.uTime.value = t;
+      const th = w.hovered ? 1.0 : 0.0;
+      w.cardMesh.uniforms.uHover.value += (th - w.cardMesh.uniforms.uHover.value) * Math.min(1, dt * 10);
+      w.cardMesh.group.position.y = w.basePos.y + Math.sin(t * 2.2 + w.index) * 0.06 + (w.hovered ? 0.14 : 0);
+      w.cardMesh.group.scale.setScalar(w.hovered ? 1.18 : 1.06);
+    }
+
+    // 8. Parabolic Flying Gold Ingots & Blood Amber
+    for (let i = flyingProjectiles.length - 1; i >= 0; i--) {
+      const fp = flyingProjectiles[i];
+      fp.t += dt / fp.dur;
+      if (fp.t >= 1.0) {
+        stageLogical.remove(fp.mesh);
+        if (fp.kind === "gold" || fp.kind === "heavy_gold") {
+          state.goldIngotsOnPan = Math.min(MAX_PAN_INGOTS, state.goldIngotsOnPan + 1);
+          updatePanIngots(state.goldIngotsOnPan);
+          scalesPhys.vel += fp.kind === "heavy_gold" ? 3.2 : 1.8; // Heavy slam impulse toward Player victory!
+          audio.playWeightClang(fp.kind === "heavy_gold");
+          vfx.spawnBurst(fp.tx, fp.ty, fp.tz, 0xffdf70, 14, 1.8, 0.9);
+        } else {
+          scalesPhys.vel -= 2.4; // Blood amber slams Obsidian side deeper!
+          audio.playWeightClang(true);
+          vfx.spawnBurst(fp.tx, fp.ty, fp.tz, 0xff2848, 22, 2.2, 1.0);
+        }
+        flyingProjectiles.splice(i, 1);
+        continue;
+      }
+      const u = fp.t;
+      const arc = Math.sin(u * Math.PI) * 1.45;
+      fp.mesh.position.set(
+        fp.sx + (fp.tx - fp.sx) * u,
+        fp.sy + (fp.ty - fp.sy) * u + arc,
+        fp.sz + (fp.tz - fp.sz) * u
+      );
+      fp.mesh.rotation.x += dt * 9;
+      fp.mesh.rotation.y += dt * 7;
+    }
+
+    // 9. Balatro Step-by-Step Domino Combo Resolution Machine
+    if (resolveState) {
+      resolveState.timer -= dt;
+      if (resolveState.timer <= 0) {
+        if (resolveState.beatIdx < resolveState.plan.beats.length) {
+          const beat = resolveState.plan.beats[resolveState.beatIdx++];
+          resolveState.pitchStep++;
+          audio.playComboStep(resolveState.pitchStep, Boolean(beat.multPop));
+          maskAgitation = Math.max(maskAgitation, beat.intensity * 0.85);
+
+          comboBanner.set(
+            `${beat.chips} × ${beat.mult} = ${Math.round(beat.chips * beat.mult)}`,
+            beat.label,
+            beat.accent || "#ffd166"
+          );
+          comboBanner.mat.opacity = 1.0;
+
+          if (beat.kind === "card" && slotVisuals[beat.lane]) {
+            slotVisuals[beat.lane].pop = 1.0;
+            const colHex = SUITS[beat.card.suit]?.hex || 0xffd166;
+            vfx.spawnBurst(LANE_XS[beat.lane], 0.35, PLAY_ROW_Z, colHex, 20, 2.2, 1.0);
+            vfx.spawnRing(LANE_XS[beat.lane], 0.08, PLAY_ROW_Z, colHex, 1.25, 0.40);
+            if (beat.willShatter) {
+              audio.playGlassShatter();
+              vfx.spawnBurst(LANE_XS[beat.lane], 0.42, PLAY_ROW_Z, 0x8ef4ff, 34, 3.0, 1.2);
+            }
+          } else if (beat.kind === "relic") {
+            const rv = relicVisuals[beat.relicSlot];
+            if (rv) {
+              rv.jump = 1.0;
+              rv.spin = 0;
+              const hex = RELIC_DEFS[beat.relicId]?.hex || 0xffd166;
+              vfx.spawnBurst(RELIC_XS[rv.slot], RELIC_Y + 0.55, RELIC_Z, hex, 24, 2.5, 1.15);
+              vfx.spawnRing(RELIC_XS[rv.slot], RELIC_Y + 0.08, RELIC_Z, hex, 1.15, 0.44);
+            }
+          } else if (beat.kind === "blood_pact") {
+            vfx.spawnBurst(0, 0.9, 0, 0xff2848, 36, 3.1, 1.3);
+            vfx.spawnRing(0, 0.15, 0, 0xff2848, 2.4, 0.6);
+          }
+
+          resolveState.timer = 0.24; // Crisp punchy Balatro domino cadence!
+        } else if (!resolveState.finished) {
+          resolveState.finished = true;
+          const plan = resolveState.plan;
+          resolveState = null;
+          finishResolution(plan);
+        }
+      }
+    }
+
+    // 10. Optional ambient banner fade during idle play
+    if (bannerFadeTimer > 0) {
+      bannerFadeTimer -= dt;
+      if (bannerFadeTimer <= 0 && state.phase === "play" && state.playSlots.every((s) => !s)) {
+        comboBanner.mat.opacity = 0;
+      }
+    }
+  }
+
+  function getDebugSnapshot() {
+    return {
+      phase: state.phase,
+      ante: state.ante,
+      targetScore: state.targetScore,
+      roundScore: state.roundScore,
+      totalRunScore: state.totalRunScore,
+      handsLeft: state.handsLeft,
+      discardsLeft: state.discardsLeft,
+      bloodPactAvailable: state.bloodPactAvailable,
+      bloodPactActiveThisHand: state.bloodPactActiveThisHand,
+      bloodPactsUsed: state.bloodPactsUsed,
+      totalBurned: state.totalBurned,
+      lockedSlot: state.lockedSlot,
+      curseChainVisible: curseChainMesh.visible,
+      handCount: state.hand.length,
+      playedCount: state.playSlots.filter(Boolean).length,
+      relics: [...state.relics],
+      relicStatuesCount: relicVisuals.length,
+      lastComboScore: state.lastComboScore,
+      lastFormulaName: state.lastFormulaName,
+      goldIngotsOnPan: state.goldIngotsOnPan,
+      obsidianShattered: state.obsidianShattered,
+      beamRotZ: beamArm ? Number(beamArm.rotation.z.toFixed(4)) : 0,
+      eyeLeftRotY: eyeLeft ? Number(eyeLeft.rotation.y.toFixed(4)) : 0,
+      qualityMode: state.qualityMode,
+      workshopOffers: state.workshopOffers.map((o) => o.id),
+    };
+  }
+
+  function dispose() {
+    disposeInteractableList(handVisuals);
+    disposeInteractableList(workshopVisuals);
   }
 
   return {
     hydrateFromState,
-    triggerHandSlot,
-    onSlotTapped,
-    smartPlayNextCard,
-    recallLastCard,
+    startAnte,
+    triggerHandCard,
+    playHandCardToSlot,
+    recallAllSlots,
+    burnSelectedCard,
+    burnHandIndex,
+    triggerBloodPact,
+    smartPlayBestHand,
     ringBell,
-    claimReward,
+    claimWorkshopOffer,
+    startEndlessAnte,
     update,
-    scalesRoot,
-    beamArm,
-    panLeft,
-    panRight,
-    bellGroup,
-    getHandVisuals: () => handVisuals,
-    getRewardVisuals: () => rewardVisuals,
+    getDebugSnapshot,
+    dispose,
   };
 }

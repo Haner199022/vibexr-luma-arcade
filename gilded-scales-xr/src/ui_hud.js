@@ -1,9 +1,7 @@
-// Framework-Native House UI Alchemy Console (100% vibeXR rules U9/U10/U15/U16/U18/U23 compliant)
-// - Built exclusively with ctx.panel / ctx.button / ctx.label (black board, white lines, handle bar intact)
-// - Inert ray-stopping backing plane at z = -0.008 (rules U15)
-// - Compact 5-button layout: generous spacing, minimal draw calls, ZERO overlapping buttons, all 4 corners inside 1280x720
+// Gilded Scales V2 Flagship — Framework-Native House UI Console (Rules U9/U10/U15/U16/U18/U23 + Rule 66a Quality Toggle)
+// Built strictly with ctx.panel / ctx.button / ctx.label — zero overlap, all 4 corners strictly inside 1280x720.
 
-import { MASTERS, SCALE_WIN_THRESHOLD } from "./config.js";
+import { getAnteConfig } from "./config.js";
 
 function createStatusReadout(THREE, w, h) {
   const canvas = document.createElement("canvas");
@@ -29,7 +27,7 @@ function createStatusReadout(THREE, w, h) {
     const ch = canvas.height;
     g.clearRect(0, 0, cw, ch);
 
-    g.fillStyle = "rgba(10, 12, 16, 0.94)";
+    g.fillStyle = "rgba(8, 10, 14, 0.94)";
     g.strokeStyle = "rgba(255, 255, 255, 0.72)";
     g.lineWidth = 3;
     g.beginPath();
@@ -40,25 +38,23 @@ function createStatusReadout(THREE, w, h) {
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillStyle = "#ffffff";
-    g.font = "700 35px system-ui, -apple-system, sans-serif";
+    g.font = "700 32px system-ui, -apple-system, sans-serif";
     g.fillText(line1, cw / 2, ch * 0.34);
 
     g.fillStyle = accent;
-    g.font = "600 24px system-ui, -apple-system, sans-serif";
+    g.font = "600 23px system-ui, -apple-system, sans-serif";
     g.fillText(line2, cw / 2, ch * 0.72);
-
     tex.needsUpdate = true;
   }
   return { mesh, update };
 }
 
-export function createAlchemyConsole({ ctx, state, sim, audio, ostMode, onReset }) {
+export function createAlchemyConsole({ ctx, state, sim, audio, ostMode, onToggleQuality, onReset }) {
   const T = ctx.THREE;
-  // Crisp compact metric panel: fits 100% inside 1280x720 desktop & 52° VITURE OST with generous margins
   const W = 0.278;
-  const H = 0.296;
+  const H = 0.356;
 
-  const panel = ctx.panel("Gilded Scales · XR", { w: W, h: H, handle: true });
+  const panel = ctx.panel("Gilded Scales V2", { w: W, h: H, handle: true });
   panel.root.name = "alchemy-console-panel";
 
   // Inert ray-stopping backing collider (z = -0.008, rules U15)
@@ -71,9 +67,9 @@ export function createAlchemyConsole({ ctx, state, sim, audio, ostMode, onReset 
   panel.root.add(blocker);
   ctx.add(blocker, { near: false, far: true, highlight: false });
 
-  // Live Status Readout Strip
+  // Top Readout Strip
   const readout = createStatusReadout(T, W - 0.020, 0.052);
-  readout.mesh.position.set(0, 0.094, 0.002);
+  readout.mesh.position.set(0, 0.128, 0.002);
   panel.root.add(readout.mesh);
 
   const allButtons = [];
@@ -86,7 +82,7 @@ export function createAlchemyConsole({ ctx, state, sim, audio, ostMode, onReset 
   }
 
   function addHeading(text, y) {
-    const lbl = ctx.label(text, { height: 0.014, color: "#cbd2dc" });
+    const lbl = ctx.label(text, { height: 0.013, color: "#cbd2dc" });
     lbl.name = `heading:${text}`;
     lbl.userData.noCollider = true;
     lbl.userData.noHighlight = true;
@@ -95,73 +91,122 @@ export function createAlchemyConsole({ ctx, state, sim, audio, ostMode, onReset 
     return lbl;
   }
 
-  // Primary Action Row (rules U23: single prominent top action)
+  // Primary Prominent Action (rules U23)
   const btnPrimary = placeBtn(
     ctx.button("Ring Bell · Settle", {
       w: W - 0.022,
-      h: 0.044,
-      fontSize: 36,
+      h: 0.042,
+      fontSize: 34,
       onClick: () => {
         audio.ensure();
-        if (state.phase === "victory" || state.phase === "defeat") {
+        if (state.phase === "victory") {
+          sim.startEndlessAnte();
+        } else if (state.phase === "defeat") {
           onReset?.();
-        } else if (state.phase === "reward") {
-          sim.claimReward(0);
+        } else if (state.phase === "workshop") {
+          sim.claimWorkshopOffer(0);
         } else if (state.phase === "play") {
           sim.ringBell();
         }
       },
     }),
     0,
-    0.036,
+    0.072,
     "btn-primary-bell"
   );
 
-  // 2-Column Tactile Grid (10mm horizontal clearance -> 0 overlap)
   const halfW = 0.120;
-  const rowH = 0.038;
+  const rowH = 0.036;
 
-  // Group 1: ALCHEMY TACTICS
-  addHeading("ALCHEMY TACTICS", -0.002);
-  const btnSmartPlay = placeBtn(
-    ctx.button("Auto Play", {
+  // Group 1: RITUAL ACTIONS
+  addHeading("ALCHEMICAL RITUAL", 0.035);
+  const btnActA = placeBtn(
+    ctx.button("Burn Card [X]", {
       w: halfW,
       h: rowH,
-      fontSize: 33,
+      fontSize: 30,
       onClick: () => {
         audio.ensure();
-        if (state.phase === "reward") sim.claimReward(1);
-        else sim.smartPlayNextCard();
+        if (state.phase === "workshop") sim.claimWorkshopOffer(1);
+        else sim.burnSelectedCard();
       },
     }),
     -0.066,
-    -0.036,
-    "btn-smart-play"
+    0.003,
+    "btn-burn-card"
   );
 
-  const btnRecall = placeBtn(
-    ctx.button("Recall Card", {
+  const btnActB = placeBtn(
+    ctx.button("Blood Pact [B]", {
       w: halfW,
       h: rowH,
-      fontSize: 33,
+      fontSize: 30,
       onClick: () => {
         audio.ensure();
-        if (state.phase === "reward") sim.claimReward(2);
-        else sim.recallLastCard();
+        if (state.phase === "workshop") sim.claimWorkshopOffer(2);
+        else sim.triggerBloodPact();
       },
     }),
     0.066,
-    -0.036,
-    "btn-recall-or-draft"
+    0.003,
+    "btn-blood-pact"
   );
 
-  // Group 2: SETTINGS
-  addHeading("SETTINGS", -0.074);
+  const btnAuto = placeBtn(
+    ctx.button("Auto Best", {
+      w: halfW,
+      h: rowH,
+      fontSize: 30,
+      onClick: () => {
+        audio.ensure();
+        sim.smartPlayBestHand();
+      },
+    }),
+    -0.066,
+    -0.041,
+    "btn-auto-best"
+  );
+
+  const btnRecall = placeBtn(
+    ctx.button("Recall [R]", {
+      w: halfW,
+      h: rowH,
+      fontSize: 30,
+      onClick: () => {
+        audio.ensure();
+        sim.recallAllSlots();
+      },
+    }),
+    0.066,
+    -0.041,
+    "btn-recall"
+  );
+
+  // Group 2: SETTINGS (Rule 66a High/Low Quality Toggle + Rule U14 Music + Reset)
+  addHeading("QUALITY & AUDIO", -0.076);
+  const btnQuality = placeBtn(
+    ctx.button("Quality: HIGH", {
+      w: halfW,
+      h: rowH,
+      fontSize: 28,
+      toggle: true,
+      value: state.qualityMode === "high",
+      onClick: (v) => {
+        state.qualityMode = v ? "high" : "low";
+        onToggleQuality?.(state.qualityMode);
+        sync();
+      },
+    }),
+    -0.066,
+    -0.108,
+    "btn-quality"
+  );
+
   const btnMusic = placeBtn(
     ctx.button("Music", {
       w: halfW,
       h: rowH,
-      fontSize: 33,
+      fontSize: 30,
       toggle: true,
       value: state.musicEnabled,
       onClick: (v) => {
@@ -170,79 +215,84 @@ export function createAlchemyConsole({ ctx, state, sim, audio, ostMode, onReset 
         sync();
       },
     }),
-    -0.066,
+    0.066,
     -0.108,
     "btn-music"
   );
 
   const btnReset = placeBtn(
     ctx.button("Reset Run", {
-      w: halfW,
-      h: rowH,
-      fontSize: 33,
+      w: W - 0.022,
+      h: 0.032,
+      fontSize: 28,
       onClick: () => onReset?.(),
     }),
-    0.066,
-    -0.108,
+    0,
+    -0.149,
     "btn-reset"
   );
 
   if (ostMode) {
-    panel.root.scale.setScalar(1.06);
+    panel.root.scale.setScalar(1.04);
   }
 
   function sync() {
-    const master = MASTERS[Math.min(state.stageIndex, MASTERS.length - 1)];
-    const sign = state.scaleBalance > 0 ? `+${state.scaleBalance}` : `${state.scaleBalance}`;
-    const relicStr = state.relics.length > 0 ? `  ✦${state.relics.length}` : "";
-    const l1 = `S${master.stage}/3  ⚖ ${sign}/${SCALE_WIN_THRESHOLD}  ⚡ ${state.aether}/${state.maxAether}${relicStr}`;
+    const cfg = getAnteConfig(state.ante);
+    const l1 = `A${cfg.ante}  ⚖ ${state.roundScore}/${state.targetScore}  ✋${state.handsLeft} 🔥${state.discardsLeft}`;
     const accent =
       state.bannerTone === "warn"
         ? "#ff5c78"
         : state.bannerTone === "emerald"
         ? "#3de8c4"
+        : state.bannerTone === "violet"
+        ? "#d69bff"
         : "#ffd166";
-    readout.update(l1, state.bannerText, accent);
+    const shortLine = (state.bannerText || "").slice(0, 26);
+    readout.update(l1, shortLine, accent);
 
+    const playedCount = state.playSlots.filter(Boolean).length;
     if (state.phase === "victory") {
-      btnPrimary.setLabel("GRAND ALCHEMIST · Again");
-      btnSmartPlay.setLabel("Best " + state.lastComboScore);
-      btnRecall.setLabel("3/3 Cleared");
+      btnPrimary.setLabel(`Endless Ante ${state.ante + 1} ▶`);
+      btnActA.setLabel("Burn Card [X]");
+      btnActB.setLabel("Blood Pact [B]");
     } else if (state.phase === "defeat") {
-      btnPrimary.setLabel("SCALES TIPPED · Retry");
-      btnSmartPlay.setLabel("Stage " + master.stage);
-      btnRecall.setLabel("Try Again");
-    } else if (state.phase === "reward") {
-      const rc = state.rewardChoices || [];
-      btnPrimary.setLabel(rc[0] ? `Pick #1: ${rc[0].titleZh}` : "Pick Reward #1");
-      btnSmartPlay.setLabel(rc[1] ? `#2 ${rc[1].titleZh.slice(0, 4)}` : "Pick #2");
-      btnRecall.setLabel(rc[2] ? `#3 ${rc[2].titleZh.slice(0, 4)}` : "Pick #3");
+      btnPrimary.setLabel("Retry Alchemy Run");
+      btnActA.setLabel("Burn Card [X]");
+      btnActB.setLabel("Blood Pact [B]");
+    } else if (state.phase === "workshop") {
+      const o0 = state.workshopOffers[0];
+      const o1 = state.workshopOffers[1];
+      const o2 = state.workshopOffers[2];
+      btnPrimary.setLabel(o0 ? `#1 ${o0.titleZh}` : "Continue");
+      btnActA.setLabel(o1 ? `#2 ${o1.titleZh}` : "Option 2");
+      btnActB.setLabel(o2 ? `#3 ${o2.titleZh}` : "Option 3");
     } else if (state.phase === "resolving") {
-      btnPrimary.setLabel(`Combo ×${state.lastMultiplier} · Settling...`);
-      btnSmartPlay.setLabel("Resolving");
-      btnRecall.setLabel("Hold...");
+      btnPrimary.setLabel("Resolving Combo...");
+      btnActA.setLabel("Burn Card [X]");
+      btnActB.setLabel("Blood Pact [B]");
     } else {
-      const placed = state.playerSlots.filter(Boolean).length;
-      btnPrimary.setLabel(placed > 0 ? `Ring Bell (${placed} cards)` : "Ring Bell · Settle");
-      btnSmartPlay.setLabel("Auto Play");
-      btnRecall.setLabel("Recall Card");
+      btnPrimary.setLabel(playedCount > 0 ? `Ring Bell (${playedCount} cards)` : "Ring Bell [Space]");
+      btnActA.setLabel(`Burn 🔥${state.discardsLeft} [X]`);
+      btnActB.setLabel(state.bloodPactActiveThisHand ? "Pact ×2 ON" : state.bloodPactAvailable ? "Blood Pact [B]" : "Pact Used");
     }
 
+    btnQuality.setLabel(state.qualityMode === "high" ? "Quality: HIGH" : "Quality: LOW");
+    btnQuality.setValue(state.qualityMode === "high");
     btnMusic.setValue(state.musicEnabled);
   }
 
   sync();
-
   return {
     panel,
-    buttons: {
-      btnPrimary,
-      btnSmartPlay,
-      btnRecall,
-      btnMusic,
-      btnReset,
-    },
     allButtons,
     sync,
+    btnPrimary,
+    btnActA,
+    btnActB,
+    btnAuto,
+    btnRecall,
+    btnQuality,
+    btnMusic,
+    btnReset,
   };
 }

@@ -1,6 +1,6 @@
-// Gilded Scales XR (金秤密牌) — vibeXR World Entrypoint
+// Gilded Scales V2 Flagship (金秤密牌 V2) — vibeXR World Entrypoint
 // Engineered for VITURE Luma Ultra (52° 6DoF + Hand Tracking, Sony Micro-OLED Additive OST)
-// Zero edits to vibeXR framework, idempotent init(), clean exit(), zero ShadowMap, ACES + Procedural Studio PMREM.
+// Strictly adheres to vibeXR framework red lines + Rule 66a Flagship Quality Toggle & VIBEXR_LOADING integration.
 
 import {
   ALCHEMY_PALETTE,
@@ -31,7 +31,7 @@ function getDisplay(ctx) {
     window.VIBEXR_DISPLAY || {
       kind: "desktop",
       ost: false,
-      fitDistance: () => 0.56,
+      fitDistance: () => 0.58,
     };
   const qs = new URLSearchParams(location.search);
   const urlOst = qs.get("display") === "ost" || qs.has("ost");
@@ -43,7 +43,7 @@ function getDisplay(ctx) {
       fitDistance:
         typeof base.fitDistance === "function"
           ? base.fitDistance.bind(base)
-          : () => 0.56,
+          : () => 0.58,
     };
   }
   return base;
@@ -57,10 +57,10 @@ function getHorizontalForward(T, appRef, isXR) {
   return f.normalize();
 }
 
-const GildedScalesXR = {
+const GildedScalesV2XR = {
   id: WORLD_ID,
   title: WORLD_TITLE,
-  claimKeys: "12345 rm", // 1-5 cards/rewards, Space ring bell, R recall, M music
+  claimKeys: "1234567 xrbm", // 1-7 cards, Space ring bell, X burn, B blood pact, R recall, M music
 
   _rt: null,
 
@@ -70,11 +70,12 @@ const GildedScalesXR = {
     const ostMode = Boolean(disp.ost || disp.kind === "ost" || disp.simulated);
     const isXR = Boolean(ctx.session);
 
+    // Rule U13 / 65a: Report loading progress safely to shared loading bar and always close in exit()
     let loadStep = null;
     let loadDone = false;
     try {
       if (window.VIBEXR_LOADING && typeof window.VIBEXR_LOADING.step === "function") {
-        loadStep = window.VIBEXR_LOADING.step("Loading Gilded Scales 3D assets");
+        loadStep = window.VIBEXR_LOADING.step("Loading Gilded Scales V2 Flagship 3D assets");
       }
     } catch (_) {}
 
@@ -82,6 +83,9 @@ const GildedScalesXR = {
       envRT: null,
       prevToneMapping: null,
       prevExposure: null,
+      prevShadowEnabled: null,
+      prevShadowType: null,
+      keyLight: null,
       audio: null,
       keyListener: null,
       sim: null,
@@ -91,15 +95,13 @@ const GildedScalesXR = {
       finishLoad: () => {
         if (loadStep && !loadDone) {
           loadDone = true;
-          try {
-            loadStep.done();
-          } catch (_) {}
+          try { loadStep.done(); } catch (_) {}
         }
       },
     };
     this._rt = rt;
 
-    // 1. Preload GLB ArrayBuffers once (cached across reloads) and parse fresh GPU templates
+    // 1. Preload GLB ArrayBuffers once (reload-safe) and parse fresh GPU templates
     await preloadAllBuffers();
     if (ctx.app.worlds.ctx !== ctx) {
       rt.finishLoad();
@@ -111,7 +113,7 @@ const GildedScalesXR = {
       return;
     }
 
-    // 2. Backdrop, ACES Filmic Tone Mapping (cleanly restored in exit) & Baroque Studio PMREM
+    // 2. Backdrop, ACES Filmic Tone Mapping, Rule 66a Quality Shadow Rig & Baroque PMREM
     if (ostMode) {
       ctx.app.setBackdrop?.(null);
       if (ctx.app.backdrop) ctx.app.backdrop.visible = false;
@@ -121,25 +123,49 @@ const GildedScalesXR = {
 
     rt.prevToneMapping = ctx.app.renderer.toneMapping;
     rt.prevExposure = ctx.app.renderer.toneMappingExposure;
+    rt.prevShadowEnabled = ctx.app.renderer.shadowMap.enabled;
+    rt.prevShadowType = ctx.app.renderer.shadowMap.type;
+
     ctx.app.renderer.toneMapping = T.ACESFilmicToneMapping;
-    ctx.app.renderer.toneMappingExposure = ostMode ? 1.22 : 1.08;
+    ctx.app.renderer.toneMappingExposure = ostMode ? 1.24 : 1.10;
 
     const envRT = createStudioEnvMap(T, ctx.app.renderer);
     rt.envRT = envRT;
 
-    // Shadowless 3-point Baroque candlelight & alchemy emerald studio rig (0 ShadowMap!)
-    const hemi = new T.HemisphereLight(0xffe7b8, 0x3b1826, ostMode ? 0.96 : 0.78);
+    // 3-Point Occult Candlelight + Emerald Rim Rig (Rule 66a: soft shadows ONLY in HIGH mode on desktop/VST; 0 shadows on OST!)
+    const hemi = new T.HemisphereLight(0xffe6b2, 0x321424, ostMode ? 0.98 : 0.80);
     ctx.root.add(hemi);
 
-    const keyLight = new T.DirectionalLight(0xffdca0, ostMode ? 2.25 : 1.95);
-    keyLight.position.set(1.8, 3.2, 2.2);
+    const keyLight = new T.DirectionalLight(0xffdba0, ostMode ? 2.25 : 2.05);
+    keyLight.position.set(1.8, 3.4, 2.2);
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.near = 0.4;
+    keyLight.shadow.camera.far = 8.0;
+    keyLight.shadow.camera.left = -0.7;
+    keyLight.shadow.camera.right = 0.7;
+    keyLight.shadow.camera.top = 0.7;
+    keyLight.shadow.camera.bottom = -0.7;
+    keyLight.shadow.bias = -0.0008;
     ctx.root.add(keyLight);
+    rt.keyLight = keyLight;
 
-    const rimLight = new T.DirectionalLight(0x4cf0b5, ostMode ? 1.32 : 1.02);
-    rimLight.position.set(-2.6, 2.2, -1.8);
+    const rimLight = new T.DirectionalLight(0x4cf0b5, ostMode ? 1.36 : 1.08);
+    rimLight.position.set(-2.6, 2.4, -1.8);
     ctx.root.add(rimLight);
 
-    // 3. Stage Root (Physical Alchemy Table at 0.56 m reachable sweet spot in XR)
+    const occultFill = new T.DirectionalLight(0x9a4dff, ostMode ? 0.72 : 0.56);
+    occultFill.position.set(2.4, 1.8, -2.4);
+    ctx.root.add(occultFill);
+
+    function applyQualityMode(mode) {
+      const highShadow = mode === "high" && !ostMode;
+      ctx.app.renderer.shadowMap.enabled = highShadow;
+      ctx.app.renderer.shadowMap.type = T.PCFSoftShadowMap;
+      keyLight.castShadow = highShadow;
+    }
+    applyQualityMode(persistentState.qualityMode);
+
+    // 3. Stage Root (Physical Alchemy Table at 0.58 m reachable sweet spot in XR)
     const stageGroup = new T.Group();
     stageGroup.name = "alchemy-table-stage";
     ctx.root.add(stageGroup);
@@ -157,12 +183,11 @@ const GildedScalesXR = {
     const yawToViewer = Math.atan2(-fwd.x, -fwd.z);
 
     if (isXR) {
-      // VITURE Luma Ultra 52° sweet spot: 0.56 m directly in front of viewer at comfortable hand reach
       const fitD =
         typeof disp.fitDistance === "function"
           ? disp.fitDistance(BOARD_PHYSICAL_W, BOARD_PHYSICAL_H, 0.78)
-          : 0.56;
-      const dist = ostMode ? Math.max(0.54, Math.min(0.66, fitD)) : 0.58;
+          : 0.58;
+      const dist = ostMode ? Math.max(0.56, Math.min(0.68, fitD)) : 0.60;
       stageGroup.position
         .copy(head)
         .addScaledVector(fwd, dist)
@@ -170,21 +195,22 @@ const GildedScalesXR = {
       stageGroup.position.y = Math.max(0.75, head.y - (ostMode ? 0.14 : 0.18));
       stageGroup.rotation.set(0, yawToViewer, 0);
     } else {
-      // Desktop framing: centered hero view of table, bronze scales, bell & 5 parallax cards cleanly between Entry Card & right Console
-      stageGroup.position.set(-0.07, 1.48, -0.22);
-      stageGroup.rotation.set(0, 0.08, 0);
+      // Desktop hero framing: closer cinematic framing of Arbiter Mask, 4-Relic shelf, Scales, 7 parallax cards & right House UI!
+      stageGroup.position.set(-0.10, 1.46, -0.14);
+      stageGroup.rotation.set(0, 0.05, 0);
     }
 
-    // 4. Mount Cycles-Baked Baroque Walnut & Forged Brass Alchemy Table
+    // 4. Mount Cycles-Baked Baroque Alchemy Table
     const tableModel = templates.alchemy_table.clone(true);
     tableModel.name = "alchemy-table-model";
     tableModel.traverse((o) => {
       o.userData.noCollider = true;
       o.userData.noHighlight = true;
       if (o.isMesh && o.material) {
+        o.receiveShadow = true;
         enhanceMaterialForOST(T, o.material, {
           rimColor: 0xffd166,
-          rimStrength: 0.24,
+          rimStrength: 0.22,
           rimPower: 3.0,
           ostMode,
           envMap: envRT.texture,
@@ -193,10 +219,10 @@ const GildedScalesXR = {
     });
     stageLogical.add(tableModel);
 
-    // Carryable table under-hull handle (level: true -> 1-hand carry, 2-hand Y-rotate; top slots never mis-dragged!)
+    // Carryable table under-hull handle (level: true -> 1-hand carry, 2-hand Y-rotate; tabletop work stays unobstructed)
     const baseCarryBox = new T.Box3(
-      new T.Vector3(-0.29, -0.075, -0.17),
-      new T.Vector3(0.29, -0.008, 0.17)
+      new T.Vector3(-0.30, -0.075, -0.18),
+      new T.Vector3(0.30, -0.008, 0.18)
     );
     ctx.add(stageGroup, {
       draggable: true,
@@ -209,27 +235,32 @@ const GildedScalesXR = {
       },
     });
 
-    // Near-field hands-on anti-ray-flicker volume above tabletop (vibeXR hands-on rule)
+    // Near-field hands-on anti-ray-flicker volume above tabletop
     const workZone = new T.Mesh(
-      new T.BoxGeometry(0.56, 0.22, 0.34),
+      new T.BoxGeometry(0.60, 0.24, 0.36),
       new T.MeshBasicMaterial({ visible: false })
     );
     workZone.name = "hands-on-work-zone";
-    workZone.position.set(0, 0.11, 0.02);
+    workZone.position.set(0, 0.12, 0.02);
     stageGroup.add(workZone);
     ctx.add(workZone, { near: true, far: false, highlight: false });
 
-    // 5. Audio, VFX, Parallax Foil Card Factory & Core Alchemy Simulation
-    const audio = createAlchemyAudio({
-      getStageWorldPos: () => stageGroup.position,
-      isMusicEnabled: () => persistentState.musicEnabled,
-    });
+    // Subtle floating title crest above the Arbiter Mask
+    const titleLabel = ctx.label(WORLD_TITLE, { height: 0.020, color: "#ffe596" });
+    titleLabel.name = "world-title-crest";
+    titleLabel.position.set(0, 0.33, -0.22);
+    titleLabel.userData.noCollider = true;
+    titleLabel.userData.noHighlight = true;
+    stageGroup.add(titleLabel);
+
+    // 5. Card Factory, Zero-GC VFX Pool, Occult Web Audio & Core V2 Balatro Simulation
+    const cardFactory = createCardFactory(T, envRT.texture, ostMode);
+    const vfx = createVFXSystem(T, stageLogical, ostMode);
+    const audio = createAlchemyAudio();
+    audio.setMusicEnabled(persistentState.musicEnabled);
     rt.audio = audio;
 
-    const vfx = createVFXSystem(T, stageLogical, ostMode);
-    const cardFactory = createCardFactory(T, envRT.texture, ostMode);
-
-    let uiRef = null;
+    let ui = null;
     const sim = createSimulation({
       ctx,
       THREE: T,
@@ -241,73 +272,71 @@ const GildedScalesXR = {
       ostMode,
       vfx,
       audio,
-      onStateChange: () => uiRef?.sync(),
+      onStateChange: () => ui?.sync(),
     });
     rt.sim = sim;
 
-    // Floating World Title above tallest asset (scales crown at y=2.34 -> place title at y=0.295 m)
-    const titleLabel = ctx.label("金秤密牌 · GILDED SCALES", {
-      height: 0.030,
-      color: "#ffeec2",
-    });
-    titleLabel.name = "world-title-banner";
-    titleLabel.position.set(0.02, 0.285, -0.15);
-    titleLabel.userData.noCollider = true;
-    titleLabel.userData.noHighlight = true;
-    stageGroup.add(titleLabel);
-
-    // 6. Native House UI Console cleanly placed outside right table edge (zero interpenetration!)
-    const onReset = () => {
-      resetPersistentState();
-      ctx.app.worlds.reload();
-    };
-    const ui = createAlchemyConsole({
+    // 6. Framework-Native House UI Console cleanly to the right of the Alchemy Table (0 interpenetration, 4 corners onscreen)
+    ui = createAlchemyConsole({
       ctx,
       state: persistentState,
       sim,
       audio,
       ostMode,
-      onReset,
+      onToggleQuality: (mode) => applyQualityMode(mode),
+      onReset: () => {
+        audio.ensure();
+        resetPersistentState();
+        sim.hydrateFromState();
+        ui?.sync();
+      },
     });
-    uiRef = ui;
     rt.ui = ui;
 
     if (isXR) {
-      const panelDist = ostMode ? 0.56 : 0.60;
-      const sideOffset = ostMode ? 0.36 : 0.42;
+      const pDist = ostMode ? 0.58 : 0.60;
       ui.panel.root.position
         .copy(head)
-        .addScaledVector(fwd, panelDist)
-        .addScaledVector(right, sideOffset);
-      ui.panel.root.position.y = Math.max(0.85, head.y - 0.06);
+        .addScaledVector(fwd, pDist)
+        .addScaledVector(right, ostMode ? 0.36 : 0.38);
+      ui.panel.root.position.y = Math.max(0.88, head.y - 0.06);
       ui.panel.root.lookAt(head.x, ui.panel.root.position.y, head.z);
     } else {
-      // Positioned cleanly to right of table (table right edge ~0.23m; panel left edge ~0.30m -> >7cm clearance!)
-      // All 4 corners of every button sit well inside 1280x720 desktop viewport!
-      ui.panel.root.position.set(0.43, 1.63, -0.20);
-      ui.panel.root.lookAt(ctx.app.camera.position.x, 1.63, ctx.app.camera.position.z);
+      ui.panel.root.position.set(0.42, 1.62, -0.16);
+      ui.panel.root.rotation.set(-0.04, -0.30, 0);
     }
     ctx.root.add(ui.panel.root);
 
-    // Hydrate board/hand/scales idempotently (survives app.worlds.reload()!)
+    // 7. Hydrate persistent run state (idempotent across reload!)
     sim.hydrateFromState();
     ui.sync();
 
-    // 7. Keyboard shortcuts (1-5 cards/rewards, Space ring bell, R recall, M music)
+    // 8. Keyboard Shortcuts (1-7 cards/workshop, Space ring bell, X burn, B blood pact, R recall, M music)
     const onKeyDown = (e) => {
-      if (ctx.app.keyIgnored?.(e)) return;
-      const k = e.key.toLowerCase();
-      if (k >= "1" && k <= "5") {
+      if (e.repeat) return;
+      const k = (e.key || "").toLowerCase();
+      if (k >= "1" && k <= "7") {
         audio.ensure();
-        sim.triggerHandSlot(parseInt(k, 10) - 1);
-      } else if (k === " ") {
+        sim.triggerHandCard(Number(k) - 1);
+      } else if (e.code === "Space" || k === " ") {
         e.preventDefault();
         audio.ensure();
         if (persistentState.phase === "play") sim.ringBell();
-        else if (persistentState.phase === "reward") sim.claimReward(0);
+        else if (persistentState.phase === "victory") sim.startEndlessAnte();
+        else if (persistentState.phase === "defeat") {
+          resetPersistentState();
+          sim.hydrateFromState();
+          ui.sync();
+        }
+      } else if (k === "x") {
+        audio.ensure();
+        sim.burnSelectedCard();
+      } else if (k === "b") {
+        audio.ensure();
+        sim.triggerBloodPact();
       } else if (k === "r") {
         audio.ensure();
-        sim.recallLastCard();
+        sim.recallAllSlots();
       } else if (k === "m") {
         persistentState.musicEnabled = !persistentState.musicEnabled;
         audio.setMusicEnabled(persistentState.musicEnabled);
@@ -317,59 +346,54 @@ const GildedScalesXR = {
     window.addEventListener("keydown", onKeyDown);
     rt.keyListener = onKeyDown;
 
-    // Read-only diagnostics handle for automated Gate 2 verification
-    window.__GILDED_XR__ = {
-      state: persistentState,
-      sim,
-      ui,
-      stageGroup,
-      stageLogical,
-      tableModel,
-      ostMode,
-      display: disp,
+    // 9. Test & Debug Handle (non-mutating inspection + clean real-input QA hooks)
+    window.__GILDED_SCALES__ = {
+      getState: () => sim.getDebugSnapshot(),
+      getDisplay: () => ({ ostMode, kind: disp.kind, backdropVisible: Boolean(ctx.app.backdrop?.visible) }),
+      getUIButtons: () => ui.allButtons,
+      getPanel: () => ui.panel,
+      getStage: () => stageGroup,
+      getSim: () => sim,
     };
 
     rt.finishLoad();
   },
 
-  update(dt, t, ctx) {
+  update(dt, t) {
     const rt = this._rt;
     if (!rt || !rt.sim) return;
     rt.sim.update(dt, t);
-
-    if (rt.audio) {
-      const q = ctx.session ? ctx.app.input.headQuat : ctx.app.camera.quaternion;
-      rt.audio.updateListener(ctx.app.input.head, q, ctx.THREE);
-    }
   },
 
   exit(ctx) {
     const rt = this._rt;
     if (!rt) return;
-    rt.finishLoad();
+    rt.finishLoad?.();
     if (rt.keyListener) {
       window.removeEventListener("keydown", rt.keyListener);
       rt.keyListener = null;
+    }
+    if (rt.sim) {
+      rt.sim.dispose();
+      rt.sim = null;
     }
     if (rt.audio) {
       rt.audio.dispose();
       rt.audio = null;
     }
     if (rt.envRT) {
-      try {
-        rt.envRT.dispose();
-      } catch (_) {}
+      rt.envRT.dispose();
       rt.envRT = null;
     }
-    if (rt.prevToneMapping !== null) {
-      ctx.app.renderer.toneMapping = rt.prevToneMapping;
-      ctx.app.renderer.toneMappingExposure = rt.prevExposure;
-      rt.prevToneMapping = null;
+    if (ctx?.app?.renderer) {
+      if (rt.prevToneMapping !== null) ctx.app.renderer.toneMapping = rt.prevToneMapping;
+      if (rt.prevExposure !== null) ctx.app.renderer.toneMappingExposure = rt.prevExposure;
+      if (rt.prevShadowEnabled !== null) ctx.app.renderer.shadowMap.enabled = rt.prevShadowEnabled;
+      if (rt.prevShadowType !== null) ctx.app.renderer.shadowMap.type = rt.prevShadowType;
     }
     this._rt = null;
   },
 };
 
-// Synchronous registration & immediate load (prevents Playground flash per vibeXR 0.9.12)
-app.worlds.register(GildedScalesXR);
-app.worlds.load(WORLD_ID);
+app.worlds.register(GildedScalesV2XR);
+await app.worlds.load(WORLD_ID);

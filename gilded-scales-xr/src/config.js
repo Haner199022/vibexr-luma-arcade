@@ -1,337 +1,235 @@
-// Gilded Scales XR (金秤密牌) — Core Configuration, Alchemy Card Catalog & 3-Master Roguelike Progression
+// Gilded Scales V2 Flagship (金秤密牌 V2 · 炼金小丑牌旗舰版)
+// Pure Alchemical Balatro × Occult Clockwork Arbiter × Physical Balance Scales (vibeXR Rule 66a Flagship Spec)
 
 export const WORLD_ID = "gilded-scales-xr";
-export const WORLD_TITLE = "金秤密牌 · GILDED SCALES";
+export const WORLD_TITLE = "金秤密牌 V2 · GILDED SCALES";
 
-// 1 Blender logical unit = 0.10 m (table 5.8 x 3.4 -> 0.58 m x 0.34 m at 0.56 m reach!)
-export const WORLD_SCALE = 0.10;
-export const BOARD_PHYSICAL_W = 0.58;
-export const BOARD_PHYSICAL_H = 0.34;
+// 1 Blender logical unit = 0.095 m (6.4 x 3.8 table -> 0.608 m x 0.361 m at 0.58 m comfortable XR reach!)
+export const WORLD_SCALE = 0.095;
+export const BOARD_PHYSICAL_W = 0.608;
+export const BOARD_PHYSICAL_H = 0.361;
 
-export const SCALE_WIN_THRESHOLD = 5; // +5 gold weights on enemy pan wins; -5 on player pan loses
-export const BASE_MAX_AETHER = 3;
-export const MAX_HAND_SIZE = 5;
+export const MAX_HAND_SIZE = 7;
+export const BASE_HANDS_PER_ANTE = 3;
+export const BASE_DISCARDS_PER_ANTE = 2;
+export const MAX_RELIC_SLOTS = 4;
 
 export const ASSET_MANIFEST = {
   alchemy_table: "./assets/glb/alchemy_table.glb",
   brass_scales: "./assets/glb/brass_scales.glb",
+  arbiter_mask: "./assets/glb/arbiter_mask.glb",
+  brazier_urn: "./assets/glb/brazier_urn.glb",
   alchemy_bell: "./assets/glb/alchemy_bell.glb",
+  obsidian_target: "./assets/glb/obsidian_target.glb",
   gold_weight: "./assets/glb/gold_weight.glb",
-  token_golem: "./assets/glb/token_golem.glb",
-  token_enemy: "./assets/glb/token_enemy.glb",
+  blood_amber: "./assets/glb/blood_amber.glb",
+  curse_chain: "./assets/glb/curse_chain.glb",
+  relic_hourglass: "./assets/glb/relic_hourglass.glb",
+  relic_astrolabe: "./assets/glb/relic_astrolabe.glb",
+  relic_flask: "./assets/glb/relic_flask.glb",
+  relic_raven: "./assets/glb/relic_raven.glb",
+  relic_prism: "./assets/glb/relic_prism.glb",
+  relic_chalice: "./assets/glb/relic_chalice.glb",
 };
 
-// Exact logical coordinates matching alchemy_table.glb (glTF Y-up: Blender Y -> -Z)
-export const LANE_XS = [-1.35, -0.45, 0.45, 1.35];
-export const PLAYER_ROW_Z = 0.62;
-export const ENEMY_ROW_Z = -0.68;
-export const SCALES_POS = [-2.22, 0.04, -0.12];
-export const BELL_POS = [2.22, 0.04, 0.26];
+// Exact glTF Y-up coordinates matching bake_assets_v2.py (Blender (X,Y,Z) -> glTF (X,Z,-Y))
+export const LANE_XS = [-1.38, -0.46, 0.46, 1.38];
+export const PLAY_ROW_Z = 0.34;
+export const RELIC_XS = [-1.44, -0.48, 0.48, 1.44];
+export const RELIC_Y = 0.32;
+export const RELIC_Z = -1.38;
 
-// OST-calibrated Baroque dark-gold & emerald/burgundy palette
+export const SCALES_POS = [-2.42, 0.06, -0.18];
+export const MASK_POS = [0.0, 1.80, -2.25];
+export const BRAZIER_POS = [2.44, 0.14, -1.04];
+export const BLOOD_PACT_POS = [2.04, 0.06, -0.06];
+export const BELL_POS = [2.52, 0.06, 0.96];
+
 export const ALCHEMY_PALETTE = {
-  vstSky: [0x09060b, 0x160b14, 0x050307],
+  vstSky: [0x07050a, 0x150a14, 0x040206],
   gold: 0xffd166,
   amber: 0xff9f1c,
   emerald: 0x24e59c,
   crimson: 0xff3b5c,
   violet: 0xc084fc,
+  cyan: 0x3ce8ff,
   ivory: 0xfff3d6,
-  slotIdle: 0x24e59c,
-  slotSelected: 0xffd166,
-  slotOccupied: 0xffa62b,
 };
 
-// 8 Signature Alchemy Cards (+ Reward Upgraded Foil Editions)
-// Designed for zero small-text eye fatigue: huge bold symbol + clear big stat badge!
-export const CARD_DEFS = {
-  iron_golem: {
-    id: "iron_golem",
-    nameZh: "赤铁傀儡",
-    nameEn: "IRON GOLEM",
-    cost: 1,
-    atk: 3,
-    kind: "strike",
-    badge: "⚔ 3",
-    tagZh: "锻铁猛击",
-    sigil: "golem",
-    accent: "#e88b3c",
-    foilHue: 0.08,
-    tokenScale: 0.92,
-    tokenTint: 0xffbe6b,
+// 4 High-Contrast Alchemical Suits (Instant peripheral recognition in 52° VITURE OST!)
+export const SUITS = {
+  sulfur: {
+    id: "sulfur",
+    nameZh: "硫火",
+    nameEn: "SULFUR",
+    symbol: "🜂",
+    accent: "#ff4d5a",
+    hex: 0xff4d5a,
+    foilHue: 0.01,
+    bgTop: "#420e18",
   },
-  quicksilver: {
-    id: "quicksilver",
-    nameZh: "液金倍增",
-    nameEn: "QUICKSILVER",
-    cost: 1,
-    atk: 1,
-    kind: "adjacent_x2",
-    badge: "⇄ ×2",
-    tagZh: "邻格攻×2",
-    sigil: "mercury",
-    accent: "#3de8c4",
-    foilHue: 0.46,
-    tokenScale: 0.78,
-    tokenTint: 0x52ffe0,
-  },
-  astral_prism: {
-    id: "astral_prism",
-    nameZh: "星象棱镜",
-    nameEn: "ASTRAL PRISM",
-    cost: 1,
-    atk: 0,
-    kind: "global_x2",
-    badge: "✦ ×2",
-    tagZh: "全桌倍率×2",
-    sigil: "prism",
-    accent: "#c084fc",
-    foilHue: 0.76,
-    tokenScale: 0.82,
-    tokenTint: 0xd8a8ff,
-  },
-  molten_sigil: {
-    id: "molten_sigil",
-    nameZh: "熔火印记",
-    nameEn: "MOLTEN SIGIL",
-    cost: 1,
-    atk: 2,
-    directWeights: 2,
-    kind: "direct",
-    badge: "⚖ +2",
-    tagZh: "直击+2砝码",
-    sigil: "flame",
-    accent: "#ff5c47",
-    foilHue: 0.02,
-    tokenScale: 0.84,
-    tokenTint: 0xff6b4a,
-  },
-  jade_aegis: {
-    id: "jade_aegis",
-    nameZh: "翡翠护盾",
-    nameEn: "JADE AEGIS",
-    cost: 1,
-    atk: 2,
-    kind: "shield",
-    badge: "🛡 抵伤",
-    tagZh: "抵消本列敌伤",
-    sigil: "shield",
-    accent: "#24e59c",
-    foilHue: 0.40,
-    tokenScale: 0.86,
-    tokenTint: 0x39ffad,
-  },
-  alchemical_surge: {
-    id: "alchemical_surge",
-    nameZh: "炼金狂潮",
-    nameEn: "AETHER SURGE",
-    cost: 0,
-    atk: 1,
-    drawCount: 2,
-    gainAether: 1,
-    kind: "surge",
-    badge: "⚡ 抽2",
-    tagZh: "抽2牌+1以太",
-    sigil: "surge",
-    accent: "#5ce1ff",
+  mercury: {
+    id: "mercury",
+    nameZh: "水银",
+    nameEn: "MERCURY",
+    symbol: "☿",
+    accent: "#3de0ff",
+    hex: 0x3de0ff,
     foilHue: 0.54,
-    tokenScale: 0.72,
-    tokenTint: 0x6be8ff,
+    bgTop: "#0e2b42",
   },
-  gilded_colossus: {
-    id: "gilded_colossus",
-    nameZh: "黄金巨像",
-    nameEn: "GOLD COLOSSUS",
-    cost: 2,
-    atk: 6,
-    kind: "strike",
-    badge: "⚔ 6",
-    tagZh: "纯金重锤",
-    sigil: "colossus",
-    accent: "#ffd166",
+  salt: {
+    id: "salt",
+    nameZh: "盐玉",
+    nameEn: "SALT",
+    symbol: "🜔",
+    accent: "#24e89b",
+    hex: 0x24e89b,
+    foilHue: 0.42,
+    bgTop: "#0c3829",
+  },
+  aurum: {
+    id: "aurum",
+    nameZh: "真金",
+    nameEn: "AURUM",
+    symbol: "☉",
+    accent: "#ffd24c",
+    hex: 0xffd24c,
     foilHue: 0.12,
-    tokenScale: 1.06,
-    tokenTint: 0xffdf70,
-  },
-  philosopher_shard: {
-    id: "philosopher_shard",
-    nameZh: "贤者残片",
-    nameEn: "PHILO SHARD",
-    cost: 1,
-    atk: 2,
-    kind: "shard",
-    badge: "❖ +1×",
-    tagZh: "全桌倍率+1",
-    sigil: "shard",
-    accent: "#ff74b8",
-    foilHue: 0.88,
-    tokenScale: 0.80,
-    tokenTint: 0xff8ad0,
-  },
-  // Reward-exclusive Radiant Foil Cards
-  solar_sovereign: {
-    id: "solar_sovereign",
-    nameZh: "太阳王巨像",
-    nameEn: "SOLAR TITAN",
-    cost: 2,
-    atk: 9,
-    kind: "strike",
-    badge: "☀ 9",
-    tagZh: "圣阳重击",
-    sigil: "colossus",
-    accent: "#ffe066",
-    foilHue: 0.14,
-    tokenScale: 1.12,
-    tokenTint: 0xffe97a,
-    rare: true,
-  },
-  eternal_prism: {
-    id: "eternal_prism",
-    nameZh: "永恒星棱",
-    nameEn: "ETERNAL PRISM",
-    cost: 0,
-    atk: 1,
-    kind: "global_x2",
-    badge: "✦ 0费×2",
-    tagZh: "零费全桌×2",
-    sigil: "prism",
-    accent: "#e2a4ff",
-    foilHue: 0.78,
-    tokenScale: 0.86,
-    tokenTint: 0xe6b8ff,
-    rare: true,
-  },
-  crimson_crucible: {
-    id: "crimson_crucible",
-    nameZh: "猩红熔炉",
-    nameEn: "RED CRUCIBLE",
-    cost: 1,
-    atk: 4,
-    directWeights: 3,
-    kind: "direct",
-    badge: "⚖ +3",
-    tagZh: "直击+3砝码",
-    sigil: "flame",
-    accent: "#ff4d6d",
-    foilHue: 0.96,
-    tokenScale: 0.96,
-    tokenTint: 0xff5e78,
-    rare: true,
+    bgTop: "#3d2c0b",
   },
 };
 
-export const STARTER_DECK = [
-  "iron_golem",
-  "iron_golem",
-  "quicksilver",
-  "quicksilver",
-  "astral_prism",
-  "molten_sigil",
-  "jade_aegis",
-  "alchemical_surge",
-  "gilded_colossus",
-  "philosopher_shard",
-];
+export const SUIT_ORDER = ["sulfur", "mercury", "salt", "aurum"];
+export const RANKS = [1, 2, 3, 4, 5, 6, 7];
+export const RANK_ROMAN = { 1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI", 7: "VII" };
 
-// 3-Choice Alchemy Reward Drafts (Cards + Permanent Relics)
-export const REWARD_POOL = [
-  {
-    id: "rew_solar_sovereign",
-    type: "card",
-    cardId: "solar_sovereign",
-    titleZh: "太阳王巨像",
-    titleEn: "SOLAR TITAN",
-    badge: "☀ 攻9 · 2费",
-    descZh: "加入牌库 ×2",
-    copies: 2,
-    accent: "#ffe066",
-    sigil: "colossus",
-  },
-  {
-    id: "rew_mercury_hourglass",
-    type: "relic",
-    relicId: "mercury_hourglass",
-    titleZh: "水银沙漏",
-    titleEn: "MERCURY RELIC",
-    badge: "⏳ 永久倍率+1",
-    descZh: "每回合基础倍率+1",
+// Card Alchemical Coatings (Enhancements forged in the Brazier Workshop or Boss Curses)
+export const COATINGS = {
+  none: { id: "none", nameZh: "原质", badge: "", bonusChips: 0, multX: 1.0, breakChance: 0, rimColor: "#f2c35c" },
+  gilded: { id: "gilded", nameZh: "鎏金", badge: "✦+35", bonusChips: 35, multX: 1.0, breakChance: 0, rimColor: "#ffe474" },
+  crimson: { id: "crimson", nameZh: "血晶", badge: "♦×1.5", bonusChips: 0, multX: 1.5, breakChance: 0, rimColor: "#ff486b" },
+  glass: { id: "glass", nameZh: "脆璃", badge: "◈×2.2", bonusChips: 0, multX: 2.2, breakChance: 0.25, rimColor: "#8ef4ff" },
+};
+
+// 6 Distinct 3D Relic Statuettes (3D Jokers mounted on the raised back shelf!)
+export const RELIC_DEFS = {
+  hourglass: {
+    id: "hourglass",
+    glbKey: "relic_hourglass",
+    nameZh: "炼金沙漏",
+    nameEn: "MERCURY HOURGLASS",
+    shortDesc: "每剩1弃牌 +3倍",
+    detailZh: "每保留 1 次火盆弃牌机会，结算时基础倍率 +3",
     accent: "#3de8c4",
-    sigil: "mercury",
+    hex: 0x3de8c4,
+  },
+  astrolabe: {
+    id: "astrolabe",
+    glbKey: "relic_astrolabe",
+    nameZh: "太阳星盘",
+    nameEn: "SOLAR ASTROLABE",
+    shortDesc: "真金/硫火 ×1.35",
+    detailZh: "打出的每张真金(☉)或硫火(🜂)牌触发 ×1.35 倍率",
+    accent: "#ffd24c",
+    hex: 0xffd24c,
+  },
+  flask: {
+    id: "flask",
+    glbKey: "relic_flask",
+    nameZh: "水银烧瓶",
+    nameEn: "MERCURY FLASK",
+    shortDesc: "同辉/顺子 重触末牌",
+    detailZh: "打出同辉/顺子/贤者之石时，额外重触发最右侧高阶牌 +45 分与镀膜",
+    accent: "#3de0ff",
+    hex: 0x3de0ff,
+  },
+  raven: {
+    id: "raven",
+    glbKey: "relic_raven",
+    nameZh: "镀金鸦骨",
+    nameEn: "GILDED RAVEN",
+    shortDesc: "焚牌永久 +22分",
+    detailZh: "本局每在幽火铜盆焚烧 1 张牌，永久叠加 +22 基础分",
+    accent: "#d58aff",
+    hex: 0xd58aff,
+  },
+  prism: {
+    id: "prism",
+    glbKey: "relic_prism",
+    nameZh: "黑曜棱镜",
+    nameEn: "OBSIDIAN PRISM",
+    shortDesc: "≤3张入阵 ×2.4倍",
+    detailZh: "单手仅打出 1–3 张牌时，直接触发 ×2.4 倍率（专克锁链 Boss！）",
+    accent: "#c084fc",
+    hex: 0xc084fc,
+  },
+  chalice: {
+    id: "chalice",
+    glbKey: "relic_chalice",
+    nameZh: "猩红圣杯",
+    nameEn: "CRIMSON CHALICE",
+    shortDesc: "血珀/脆璃 ×2.0倍",
+    detailZh: "触发血珀豪赌或打出脆璃/血晶镀膜牌时，额外叠加 ×2.0 倍率",
+    accent: "#ff486b",
+    hex: 0xff486b,
+  },
+};
+
+export const ALL_RELIC_IDS = Object.keys(RELIC_DEFS);
+
+// 3 Occult Boss Blinds + Seamless Endless Ante 4+ Scaling
+export const ANTE_CONFIGS = [
+  {
+    ante: 1,
+    id: "mute_scales",
+    nameZh: "盲注 I · 缄默之秤",
+    nameEn: "ANTE I · THE MUTE SCALES",
+    targetScore: 350,
+    lockedSlot: -1,
+    greedRate: 0,
+    glassCurse: false,
+    curseDesc: "镇秤试炼：打倒黑曜大秤砣（目标 350 分）",
   },
   {
-    id: "rew_eternal_prism",
-    type: "card",
-    cardId: "eternal_prism",
-    titleZh: "永恒星棱",
-    titleEn: "ETERNAL PRISM",
-    badge: "✦ 0费 · ×2",
-    descZh: "加入牌库 ×2",
-    copies: 2,
-    accent: "#d69bff",
-    sigil: "prism",
+    ante: 2,
+    id: "iron_shackle",
+    nameZh: "盲注 II · 炼金枷锁",
+    nameEn: "ANTE II · IRON SHACKLE",
+    targetScore: 1200,
+    lockedSlot: 3, // Physical curse_chain.glb locks Slot #4!
+    greedRate: 0,
+    glassCurse: false,
+    curseDesc: "玄铁锁链物理锁死第4槽（限3张阵式 · 目标 1,200 分）",
   },
   {
-    id: "rew_golden_aether",
-    type: "relic",
-    relicId: "aether_chalice",
-    titleZh: "圣杯以太",
-    titleEn: "AETHER CHALICE",
-    badge: "⚡ 永久+1以太",
-    descZh: "每回合4点以太",
-    accent: "#5ce1ff",
-    sigil: "surge",
-  },
-  {
-    id: "rew_crimson_crucible",
-    type: "card",
-    cardId: "crimson_crucible",
-    titleZh: "猩红熔炉",
-    titleEn: "RED CRUCIBLE",
-    badge: "⚖ 攻4 · 直击+3",
-    descZh: "加入牌库 ×2",
-    copies: 2,
-    accent: "#ff5c78",
-    sigil: "flame",
+    ante: 3,
+    id: "greedy_sovereign",
+    nameZh: "盲注 III · 贪婪大宗师",
+    nameEn: "ANTE III · THE SOVEREIGN",
+    targetScore: 3500,
+    lockedSlot: -1,
+    greedRate: 0.15, // Unbroken obsidian target grows +15% heavier after each non-lethal hand!
+    glassCurse: true, // Curses 1 hand card into volatile Glass (x2.2) each turn!
+    curseDesc: "未破标时黑曜秤砣增重+15%，并诅咒手牌化作脆璃(×2.2)！",
   },
 ];
 
-// 3 Roguelike Alchemy Masters
-export const MASTERS = [
-  {
-    id: "apprentice",
-    stage: 1,
-    nameZh: "发条学徒",
-    nameEn: "Clockwork Apprentice",
-    subtitle: "Stage I · 发条学徒",
-    // Patterns cycle each turn: array of 4 slots (null or { name, atk, scale })
-    patterns: [
-      [null, { name: "齿轮斥候", atk: 2, scale: 0.86 }, null, { name: "铜锡傀儡", atk: 2, scale: 0.88 }],
-      [{ name: "铁皮侍从", atk: 2, scale: 0.86 }, null, { name: "齿轮斥候", atk: 3, scale: 0.92 }, null],
-      [null, { name: "铜锡傀儡", atk: 3, scale: 0.92 }, { name: "发条哨兵", atk: 2, scale: 0.88 }, null],
-    ],
-  },
-  {
-    id: "mithril",
-    stage: 2,
-    nameZh: "秘银炼金师",
-    nameEn: "Mithril Alchemist",
-    subtitle: "Stage II · 秘银炼金师",
-    patterns: [
-      [{ name: "秘银卫兵", atk: 3, scale: 0.96 }, null, { name: "秘银重炮", atk: 4, scale: 1.02 }, null],
-      [null, { name: "水银猎犬", atk: 3, scale: 0.94 }, { name: "秘银卫兵", atk: 3, scale: 0.96 }, { name: "银翼魔像", atk: 3, scale: 0.95 }],
-      [{ name: "秘银重炮", atk: 4, scale: 1.02 }, { name: "水银猎犬", atk: 3, scale: 0.94 }, null, { name: "秘银卫兵", atk: 3, scale: 0.96 }],
-    ],
-  },
-  {
-    id: "grandmaster",
-    stage: 3,
-    nameZh: "黄金大宗师",
-    nameEn: "Grand Alchemist",
-    subtitle: "Stage III · 黄金大宗师",
-    patterns: [
-      [{ name: "炼金重骑", atk: 4, scale: 1.04 }, { name: "皇家魔像", atk: 5, scale: 1.12 }, null, { name: "金翼守卫", atk: 4, scale: 1.04 }],
-      [{ name: "金翼守卫", atk: 4, scale: 1.04 }, null, { name: "皇家魔像", atk: 5, scale: 1.12 }, { name: "炼金重骑", atk: 4, scale: 1.04 }],
-      [{ name: "皇家魔像", atk: 5, scale: 1.12 }, { name: "炼金重骑", atk: 4, scale: 1.04 }, { name: "金翼守卫", atk: 4, scale: 1.04 }, null],
-    ],
-  },
-];
+export function getAnteConfig(anteNum) {
+  if (anteNum <= ANTE_CONFIGS.length) {
+    return ANTE_CONFIGS[anteNum - 1];
+  }
+  const extra = anteNum - ANTE_CONFIGS.length;
+  const target = Math.round(3500 * Math.pow(2.25, extra) / 100) * 100;
+  return {
+    ante: anteNum,
+    id: `endless_${anteNum}`,
+    nameZh: `无尽升天 · ANTE ${anteNum}`,
+    nameEn: `ENDLESS · ANTE ${anteNum}`,
+    targetScore: target,
+    lockedSlot: extra % 2 === 1 ? 3 : -1,
+    greedRate: 0.12,
+    glassCurse: true,
+    curseDesc: `无尽深渊升天 · 目标 ${target.toLocaleString()} 分`,
+  };
+}

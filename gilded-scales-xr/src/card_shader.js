@@ -1,41 +1,41 @@
-// 6DoF True Parallax Holographic Foil Card Factory & Single-Pass Custom Shader
-// Engineered exclusively for 6DoF XR headsets (VITURE Luma Ultra 52° OST):
-// - Real-time tangent-space viewDir parallax depth shift (recessed filigree background + elevated embossed alchemy sigil)
-// - Iridescent 24K holographic diffraction foil sweeping dynamically with head/hand angle
-// - Bold, ultra-legible big icons & oversized stat badges (ZERO small-text eye fatigue!)
-// - Sculpted thick forged-brass 3D card body + baroque scales card back
+// Gilded Scales V2 Flagship — 6DoF True Parallax Holographic Foil Card Factory
+// Single-Pass Custom Shader tailored for VITURE Luma Ultra 6DoF OST:
+// - Real-time tangent-space viewDir shifts recessed occult filigree vs elevated alchemy sigil
+// - Iridescent 24K diffraction foil sweep + distinct visual treatments for Coatings:
+//     * none    : Deep baroque velvet + gold foil trim
+//     * gilded  : Radiant molten 24K gold sheen (+35 Chips)
+//     * crimson : Pulsing blood-ruby crystalline veins (x1.5 Mult)
+//     * glass   : Translucent prismatic cyan-silver refraction glass (x2.2 Mult, 25% shatter)
 
-import { CARD_DEFS } from "./config.js";
+import { COATINGS, RANK_ROMAN, SUITS } from "./config.js";
 
-// Shared cached geometry & materials per init(ctx) session (disposed automatically on ctx.root unload)
 export function createCardFactory(THREE, envMap, ostMode = false) {
   const CARD_W = 0.72;
   const CARD_H = 1.02;
   const CARD_D = 0.036;
 
-  // Shared 3D bevel-styled card slab geometry + front face quad + back face quad
   const frameGeo = new THREE.BoxGeometry(CARD_W, CARD_H, CARD_D);
-  const faceGeo = new THREE.PlaneGeometry(CARD_W - 0.045, CARD_H - 0.045);
+  const faceGeo = new THREE.PlaneGeometry(CARD_W - 0.042, CARD_H - 0.042);
 
   const frameMat = new THREE.MeshStandardMaterial({
-    color: 0xd9a84e,
+    color: 0xdca94a,
     metalness: 0.88,
-    roughness: 0.24,
+    roughness: 0.22,
     envMap,
-    envMapIntensity: ostMode ? 1.35 : 1.08,
+    envMapIntensity: ostMode ? 1.38 : 1.12,
     emissive: new THREE.Color(0x3a2408),
-    emissiveIntensity: ostMode ? 0.45 : 0.22,
+    emissiveIntensity: ostMode ? 0.44 : 0.20,
   });
 
   const texCache = new Map();
 
-  function drawSigil(g, sigil, cx, cy, r, accent) {
+  function drawSuitEmblem(g, suitId, cx, cy, r, accent) {
     g.save();
     g.translate(cx, cy);
     g.lineCap = "round";
     g.lineJoin = "round";
 
-    // Outer double alchemical halo ring
+    // Outer double occult compass halo
     g.strokeStyle = "#ffe596";
     g.lineWidth = 7;
     g.beginPath();
@@ -45,448 +45,471 @@ export function createCardFactory(THREE, envMap, ostMode = false) {
     g.strokeStyle = accent;
     g.lineWidth = 4;
     g.beginPath();
-    g.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+    g.arc(0, 0, r * 0.91, 0, Math.PI * 2);
     g.stroke();
 
-    // Subtle 8-point compass ticks
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 4;
       g.beginPath();
-      g.moveTo(Math.cos(a) * r * 0.92, Math.sin(a) * r * 0.92);
-      g.lineTo(Math.cos(a) * r * 1.12, Math.sin(a) * r * 1.12);
+      g.moveTo(Math.cos(a) * r * 0.91, Math.sin(a) * r * 0.91);
+      g.lineTo(Math.cos(a) * r * 1.14, Math.sin(a) * r * 1.14);
       g.stroke();
     }
 
-    // Crisp iconic emblem in center
     g.fillStyle = accent;
-    g.strokeStyle = "#fff5cf";
+    g.strokeStyle = "#fff7dd";
     g.lineWidth = 8;
 
-    if (sigil === "golem" || sigil === "colossus") {
-      // Armored Golem / Titan Helmet & Heavy Shield Silhouette
+    if (suitId === "sulfur") {
+      // Alchemical Sulfur Triangle + Crossed Flame Crest
       g.beginPath();
-      g.moveTo(0, -r * 0.72);
-      g.lineTo(r * 0.58, -r * 0.36);
-      g.lineTo(r * 0.46, r * 0.48);
+      g.moveTo(0, -r * 0.78);
+      g.lineTo(r * 0.68, r * 0.24);
+      g.lineTo(-r * 0.68, r * 0.24);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.strokeStyle = "#ffe688";
+      g.lineWidth = 12;
+      g.beginPath();
+      g.moveTo(0, r * 0.24);
+      g.lineTo(0, r * 0.78);
+      g.moveTo(-r * 0.34, r * 0.52);
+      g.lineTo(r * 0.34, r * 0.52);
+      g.stroke();
+    } else if (suitId === "mercury") {
+      // Alchemical Mercury Horned Orb + Cross
+      g.beginPath();
+      g.arc(0, 0, r * 0.38, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.lineWidth = 12;
+      g.strokeStyle = "#b8f6ff";
+      g.beginPath();
+      g.arc(0, -r * 0.44, r * 0.36, 0.15 * Math.PI, 0.85 * Math.PI);
+      g.stroke();
+      g.beginPath();
+      g.moveTo(0, r * 0.38);
+      g.lineTo(0, r * 0.78);
+      g.moveTo(-r * 0.28, r * 0.58);
+      g.lineTo(r * 0.28, r * 0.58);
+      g.stroke();
+    } else if (suitId === "salt") {
+      // Alchemical Salt Emerald Octahedron + Equator Bar
+      g.beginPath();
+      g.moveTo(0, -r * 0.76);
+      g.lineTo(r * 0.64, 0);
       g.lineTo(0, r * 0.76);
-      g.lineTo(-r * 0.46, r * 0.48);
-      g.lineTo(-r * 0.58, -r * 0.36);
+      g.lineTo(-r * 0.64, 0);
       g.closePath();
       g.fill();
       g.stroke();
-      // Visor crown & core gem
-      g.fillStyle = "#180c12";
-      g.fillRect(-r * 0.34, -r * 0.16, r * 0.68, r * 0.16);
-      g.fillStyle = sigil === "colossus" ? "#fff2a6" : "#ffdf70";
+      g.strokeStyle = "#fff7dd";
+      g.lineWidth = 12;
       g.beginPath();
-      g.moveTo(0, r * 0.08);
-      g.lineTo(r * 0.18, r * 0.28);
-      g.lineTo(0, r * 0.48);
-      g.lineTo(-r * 0.18, r * 0.28);
-      g.closePath();
-      g.fill();
-    } else if (sigil === "mercury") {
-      // Interlocking Quicksilver Twin Infinity Rings (×2 Adjacent)
-      g.lineWidth = 14;
-      g.strokeStyle = accent;
-      g.beginPath();
-      g.arc(-r * 0.30, 0, r * 0.36, 0, Math.PI * 2);
+      g.moveTo(-r * 0.60, 0);
+      g.lineTo(r * 0.60, 0);
       g.stroke();
+    } else if (suitId === "aurum") {
+      // Alchemical Aurum Solar Disc + 8 Sun Rays
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        g.strokeStyle = "#ffdf70";
+        g.lineWidth = 10;
+        g.beginPath();
+        g.moveTo(Math.cos(a) * r * 0.46, Math.sin(a) * r * 0.46);
+        g.lineTo(Math.cos(a) * r * 0.78, Math.sin(a) * r * 0.78);
+        g.stroke();
+      }
       g.beginPath();
-      g.arc(r * 0.30, 0, r * 0.36, 0, Math.PI * 2);
-      g.stroke();
-      g.lineWidth = 6;
-      g.strokeStyle = "#fff7d6";
-      g.beginPath();
-      g.arc(-r * 0.30, 0, r * 0.36, 0, Math.PI * 2);
-      g.stroke();
-      g.beginPath();
-      g.arc(r * 0.30, 0, r * 0.36, 0, Math.PI * 2);
-      g.stroke();
-      // Central ×2 diamond flare
-      g.fillStyle = "#fff7d6";
-      g.beginPath();
-      g.moveTo(0, -r * 0.24);
-      g.lineTo(r * 0.18, 0);
-      g.lineTo(0, r * 0.24);
-      g.lineTo(-r * 0.18, 0);
-      g.closePath();
-      g.fill();
-    } else if (sigil === "prism") {
-      // Astral Prism Star Pyramid
-      g.beginPath();
-      g.moveTo(0, -r * 0.74);
-      g.lineTo(r * 0.66, r * 0.50);
-      g.lineTo(-r * 0.66, r * 0.50);
-      g.closePath();
+      g.arc(0, 0, r * 0.44, 0, Math.PI * 2);
       g.fill();
       g.stroke();
-      // Refracted inner star core
-      g.fillStyle = "#fff8dc";
+      g.fillStyle = "#1d1204";
+      g.beginPath();
+      g.arc(0, 0, r * 0.13, 0, Math.PI * 2);
+      g.fill();
+    } else {
+      // Workshop Ritual Star Sigil
       g.beginPath();
       for (let i = 0; i < 8; i++) {
         const a = (i * Math.PI) / 4 - Math.PI / 2;
-        const rad = i % 2 === 0 ? r * 0.40 : r * 0.16;
-        if (i === 0) g.moveTo(Math.cos(a) * rad, Math.sin(a) * rad + r * 0.08);
-        else g.lineTo(Math.cos(a) * rad, Math.sin(a) * rad + r * 0.08);
+        const rad = i % 2 === 0 ? r * 0.74 : r * 0.30;
+        if (i === 0) g.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else g.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
       }
       g.closePath();
       g.fill();
-    } else if (sigil === "flame") {
-      // Molten Direct-Strike Crucible Flame
-      g.beginPath();
-      g.moveTo(0, -r * 0.78);
-      g.bezierCurveTo(r * 0.62, -r * 0.20, r * 0.68, r * 0.48, 0, r * 0.72);
-      g.bezierCurveTo(-r * 0.68, r * 0.48, -r * 0.62, -r * 0.20, 0, -r * 0.78);
-      g.fill();
       g.stroke();
-      g.fillStyle = "#ffe985";
-      g.beginPath();
-      g.moveTo(0, -r * 0.26);
-      g.bezierCurveTo(r * 0.28, r * 0.06, r * 0.26, r * 0.44, 0, r * 0.52);
-      g.bezierCurveTo(-r * 0.26, r * 0.44, -r * 0.28, r * 0.06, 0, -r * 0.26);
-      g.fill();
-    } else if (sigil === "shield") {
-      // Emerald Baroque Heater Shield
-      g.beginPath();
-      g.moveTo(0, -r * 0.72);
-      g.lineTo(r * 0.60, -r * 0.46);
-      g.quadraticCurveTo(r * 0.56, r * 0.34, 0, r * 0.76);
-      g.quadraticCurveTo(-r * 0.56, r * 0.34, -r * 0.60, -r * 0.46);
-      g.closePath();
-      g.fill();
-      g.stroke();
-      g.strokeStyle = "#fff8dc";
-      g.lineWidth = 10;
-      g.beginPath();
-      g.moveTo(0, -r * 0.46);
-      g.lineTo(0, r * 0.46);
-      g.moveTo(-r * 0.34, -r * 0.06);
-      g.lineTo(r * 0.34, -r * 0.06);
-      g.stroke();
-    } else if (sigil === "surge") {
-      // Aether Surge Double Lightning Bolt + Card Draw Spark
-      g.beginPath();
-      g.moveTo(r * 0.16, -r * 0.74);
-      g.lineTo(-r * 0.42, r * 0.06);
-      g.lineTo(r * 0.04, r * 0.06);
-      g.lineTo(-r * 0.18, r * 0.74);
-      g.lineTo(r * 0.44, -r * 0.08);
-      g.lineTo(-r * 0.02, -r * 0.08);
-      g.closePath();
-      g.fill();
-      g.stroke();
-    } else {
-      // Philosopher's Shard Octagram Crystal
-      g.beginPath();
-      g.moveTo(0, -r * 0.76);
-      g.lineTo(r * 0.46, -r * 0.12);
-      g.lineTo(0, r * 0.76);
-      g.lineTo(-r * 0.46, -r * 0.12);
-      g.closePath();
-      g.fill();
-      g.stroke();
-      g.fillStyle = "#fff4d9";
-      g.beginPath();
-      g.moveTo(0, -r * 0.44);
-      g.lineTo(r * 0.22, -r * 0.06);
-      g.lineTo(0, r * 0.40);
-      g.lineTo(-r * 0.22, -r * 0.06);
-      g.closePath();
-      g.fill();
     }
     g.restore();
   }
 
-  function getCardTextures(spec) {
-    const key = spec.cacheKey || spec.id;
+  function getAlchemicalCardTextures(suitId, rank, coatingId = "none") {
+    const key = `card_${suitId}_${rank}_${coatingId}`;
     if (texCache.has(key)) return texCache.get(key);
 
+    const suit = SUITS[suitId] || SUITS.aurum;
+    const coat = COATINGS[coatingId] || COATINGS.none;
     const W = 512;
     const H = 704;
 
-    // 1. Base Layer Texture: Deep baroque velvet background + ornate gold border + ultra-bold title & stats
+    // 1. Base Layer: Deep velvet/coating background + double baroque frame + oversized crisp rank/badge
     const cBase = document.createElement("canvas");
     cBase.width = W;
     cBase.height = H;
     const g = cBase.getContext("2d");
 
-    // Deep burgundy-obsidian radial vignette
-    const grad = g.createRadialGradient(W * 0.5, H * 0.42, 40, W * 0.5, H * 0.5, H * 0.62);
-    grad.addColorStop(0, spec.rare ? "#3b1736" : "#34101c");
-    grad.addColorStop(0.65, "#190811");
-    grad.addColorStop(1, "#0d0409");
+    const grad = g.createRadialGradient(W * 0.5, H * 0.44, 30, W * 0.5, H * 0.5, H * 0.62);
+    if (coatingId === "glass") {
+      grad.addColorStop(0, "#1c4a5e");
+      grad.addColorStop(0.62, "#0d2534");
+      grad.addColorStop(1, "#06131c");
+    } else if (coatingId === "gilded") {
+      grad.addColorStop(0, "#593d0b");
+      grad.addColorStop(0.62, "#291a04");
+      grad.addColorStop(1, "#120b02");
+    } else if (coatingId === "crimson") {
+      grad.addColorStop(0, "#580e24");
+      grad.addColorStop(0.62, "#280510");
+      grad.addColorStop(1, "#120207");
+    } else {
+      grad.addColorStop(0, suit.bgTop);
+      grad.addColorStop(0.66, "#160810");
+      grad.addColorStop(1, "#0a0308");
+    }
     g.fillStyle = grad;
     g.fillRect(0, 0, W, H);
 
-    // Ornate double gold frame with corner diamonds
-    g.strokeStyle = "#f2c35c";
-    g.lineWidth = 12;
+    // Subtle coating surface pattern
+    if (coatingId === "glass") {
+      g.strokeStyle = "rgba(170, 245, 255, 0.24)";
+      g.lineWidth = 4;
+      for (let i = -2; i < 8; i++) {
+        g.beginPath();
+        g.moveTo(i * 110, 0);
+        g.lineTo(i * 110 + 260, H);
+        g.stroke();
+      }
+    } else if (coatingId === "crimson") {
+      g.strokeStyle = "rgba(255, 70, 110, 0.26)";
+      g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(40, 140); g.lineTo(180, 290); g.lineTo(120, 480);
+      g.moveTo(470, 180); g.lineTo(340, 340); g.lineTo(420, 520);
+      g.stroke();
+    }
+
+    // Ornate double baroque frame
+    g.strokeStyle = coat.rimColor;
+    g.lineWidth = 14;
     g.strokeRect(18, 18, W - 36, H - 36);
-    g.strokeStyle = spec.accent;
-    g.lineWidth = 4;
-    g.strokeRect(34, 34, W - 68, H - 68);
-
-    // Top-left Aether Cost Medallion (huge crisp numeral!)
-    if (typeof spec.cost === "number") {
-      g.fillStyle = "#160a14";
-      g.strokeStyle = "#ffd875";
-      g.lineWidth = 7;
-      g.beginPath();
-      g.arc(76, 78, 44, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
-
-      g.fillStyle = "#7af5ff";
-      g.font = "900 54px system-ui, -apple-system, sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText(`${spec.cost}`, 76, 81);
-    }
-
-    // Top-right Attack / Power Medallion (oversized!)
-    if (typeof spec.atk === "number" && spec.atk > 0) {
-      g.fillStyle = "#260912";
-      g.strokeStyle = "#ffd875";
-      g.lineWidth = 7;
-      g.beginPath();
-      g.arc(W - 76, 78, 44, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
-
-      g.fillStyle = "#ffe074";
-      g.font = "900 54px system-ui, -apple-system, sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText(`${spec.atk}`, W - 76, 81);
-    }
-
-    // Bottom Baroque Stat Banner (huge legible badge + big Chinese title — ZERO small text!)
-    g.fillStyle = "rgba(14, 6, 12, 0.92)";
-    g.strokeStyle = spec.accent;
+    g.strokeStyle = suit.accent;
     g.lineWidth = 5;
+    g.strokeRect(36, 36, W - 72, H - 72);
+
+    // Top-left HUGE crisp numeral (zero eye fatigue!)
+    g.fillStyle = "#120810";
+    g.strokeStyle = coat.rimColor;
+    g.lineWidth = 8;
     g.beginPath();
-    g.roundRect(44, 488, W - 88, 168, 22);
+    g.arc(82, 84, 50, 0, Math.PI * 2);
     g.fill();
     g.stroke();
 
-    // Oversized mechanic badge (e.g. "⇄ ×2", "✦ ×2", "⚔ 6", "⚖ +2")
+    g.fillStyle = "#ffffff";
+    g.font = "900 66px system-ui, -apple-system, sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillStyle = spec.accent;
-    g.font = "900 58px system-ui, -apple-system, sans-serif";
-    g.fillText(spec.badge || "", W * 0.5, 540);
+    g.fillText(`${rank}`, 82, 87);
 
-    // Clear bold Chinese card title
-    g.fillStyle = "#fff5dc";
-    g.font = "800 44px system-ui, -apple-system, sans-serif";
-    g.fillText(spec.nameZh || spec.titleZh || "", W * 0.5, 608);
+    // Top-right Roman / Coating Pill Badge
+    g.fillStyle = "#140910";
+    g.strokeStyle = suit.accent;
+    g.lineWidth = 6;
+    g.beginPath();
+    g.roundRect(W - 196, 46, 152, 66, 18);
+    g.fill();
+    g.stroke();
+    g.fillStyle = suit.accent;
+    g.font = "900 34px system-ui, -apple-system, sans-serif";
+    g.fillText(`${suit.nameZh} ${RANK_ROMAN[rank] || rank}`, W - 120, 81);
 
-    // 2. Parallax Floating Emblem & Foil Mask Layer (rendered with real-time 6DoF depth offset!)
-    const cPar = document.createElement("canvas");
-    cPar.width = W;
-    cPar.height = H;
-    const gp = cPar.getContext("2d");
-    gp.clearRect(0, 0, W, H);
+    // Bottom plaque: Base Rank Chips + Coating Multiplier
+    g.fillStyle = "rgba(10, 5, 11, 0.90)";
+    g.strokeStyle = coat.rimColor;
+    g.lineWidth = 5;
+    g.beginPath();
+    g.roundRect(46, H - 154, W - 92, 108, 18);
+    g.fill();
+    g.stroke();
 
-    // Draw floating centerpiece alchemy sigil at (W/2, 290)
-    drawSigil(gp, spec.sigil || "golem", W * 0.5, 292, 134, spec.accent);
-
-    // Subtle filigree corners on parallax layer so whole card shows tactile 3D foil gleam
-    gp.strokeStyle = "rgba(255, 224, 130, 0.85)";
-    gp.lineWidth = 6;
-    for (const [cx, cy, sx, sy] of [
-      [54, 150, 1, 1],
-      [W - 54, 150, -1, 1],
-      [54, 456, 1, -1],
-      [W - 54, 456, -1, -1],
-    ]) {
-      gp.beginPath();
-      gp.moveTo(cx, cy + sy * 34);
-      gp.lineTo(cx, cy);
-      gp.lineTo(cx + sx * 34, cy);
-      gp.stroke();
+    if (coatingId !== "none") {
+      g.fillStyle = coat.rimColor;
+      g.font = "900 44px system-ui, -apple-system, sans-serif";
+      g.fillText(`${coat.nameZh} ${coat.badge}`, W / 2, H - 114);
+      g.fillStyle = "#e6ebf4";
+      g.font = "700 30px system-ui, -apple-system, sans-serif";
+      g.fillText(`+${rank * 12} 分 · ${suit.nameEn}`, W / 2, H - 68);
+    } else {
+      g.fillStyle = "#ffe596";
+      g.font = "900 48px system-ui, -apple-system, sans-serif";
+      g.fillText(`+${rank * 12} 分`, W / 2, H - 112);
+      g.fillStyle = suit.accent;
+      g.font = "700 28px system-ui, -apple-system, sans-serif";
+      g.fillText(`${suit.nameZh} · ${suit.nameEn}`, W / 2, H - 68);
     }
 
     const baseTex = new THREE.CanvasTexture(cBase);
     baseTex.colorSpace = THREE.SRGBColorSpace;
     baseTex.anisotropy = 4;
 
-    const parTex = new THREE.CanvasTexture(cPar);
-    parTex.colorSpace = THREE.SRGBColorSpace;
-    parTex.anisotropy = 4;
+    // 2. Parallax Floating Emblem Layer (transparent overlay shifted dynamically by tangent viewDir!)
+    const cSig = document.createElement("canvas");
+    cSig.width = W;
+    cSig.height = H;
+    const gs = cSig.getContext("2d");
+    gs.clearRect(0, 0, W, H);
+    drawSuitEmblem(gs, suitId, W * 0.5, H * 0.45, 134, suit.accent);
 
-    const pair = { baseTex, parTex };
-    texCache.set(key, pair);
-    return pair;
+    const sigTex = new THREE.CanvasTexture(cSig);
+    sigTex.colorSpace = THREE.SRGBColorSpace;
+    sigTex.anisotropy = 4;
+
+    const pack = { baseTex, sigTex, foilHue: suit.foilHue, coatingId };
+    texCache.set(key, pack);
+    return pack;
   }
 
-  /**
-   * Builds a 3D volumetric Parallax Foil Alchemy Card mesh group.
-   * When flat=true (placed inside table's sculpted brass slot), emits a single crisp front face (1 draw call!).
-   */
-  function createCardMesh(cardIdOrSpec, { name = "alchemy-card", scale = 1.0, flat = false } = {}) {
-    const spec = typeof cardIdOrSpec === "string" ? CARD_DEFS[cardIdOrSpec] : cardIdOrSpec;
-    if (!spec) throw new Error(`Unknown card spec: ${cardIdOrSpec}`);
-    const { baseTex, parTex } = getCardTextures(spec);
+  function getWorkshopCardTextures(offer) {
+    const key = `workshop_${offer.id}_${offer.badge}`;
+    if (texCache.has(key)) return texCache.get(key);
+
+    const W = 512;
+    const H = 704;
+    const cBase = document.createElement("canvas");
+    cBase.width = W;
+    cBase.height = H;
+    const g = cBase.getContext("2d");
+
+    const grad = g.createRadialGradient(W * 0.5, H * 0.42, 30, W * 0.5, H * 0.5, H * 0.64);
+    grad.addColorStop(0, "#3b153b");
+    grad.addColorStop(0.65, "#19081c");
+    grad.addColorStop(1, "#0b030e");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, W, H);
+
+    g.strokeStyle = "#ffe066";
+    g.lineWidth = 14;
+    g.strokeRect(18, 18, W - 36, H - 36);
+    g.strokeStyle = offer.accent;
+    g.lineWidth = 5;
+    g.strokeRect(36, 36, W - 72, H - 72);
+
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillStyle = offer.accent;
+    g.font = "900 32px system-ui, -apple-system, sans-serif";
+    g.fillText(offer.categoryZh, W / 2, 74);
+
+    g.fillStyle = "rgba(10, 5, 14, 0.90)";
+    g.strokeStyle = offer.accent;
+    g.lineWidth = 5;
+    g.beginPath();
+    g.roundRect(42, H - 186, W - 84, 140, 18);
+    g.fill();
+    g.stroke();
+
+    g.fillStyle = "#ffffff";
+    g.font = "900 42px system-ui, -apple-system, sans-serif";
+    g.fillText(offer.titleZh, W / 2, H - 140);
+
+    g.fillStyle = "#ffe066";
+    g.font = "900 32px system-ui, -apple-system, sans-serif";
+    g.fillText(offer.badge, W / 2, H - 96);
+
+    g.fillStyle = "#d0dae8";
+    g.font = "600 24px system-ui, -apple-system, sans-serif";
+    g.fillText(offer.subZh, W / 2, H - 62);
+
+    const baseTex = new THREE.CanvasTexture(cBase);
+    baseTex.colorSpace = THREE.SRGBColorSpace;
+    baseTex.anisotropy = 4;
+
+    const cSig = document.createElement("canvas");
+    cSig.width = W;
+    cSig.height = H;
+    const gs = cSig.getContext("2d");
+    gs.clearRect(0, 0, W, H);
+    drawSuitEmblem(gs, offer.sigil || "star", W * 0.5, H * 0.41, 118, offer.accent);
+
+    const sigTex = new THREE.CanvasTexture(cSig);
+    sigTex.colorSpace = THREE.SRGBColorSpace;
+    sigTex.anisotropy = 4;
+
+    const pack = { baseTex, sigTex, foilHue: 0.14, coatingId: "gilded" };
+    texCache.set(key, pack);
+    return pack;
+  }
+
+  function makeParallaxMaterial(texPack) {
+    const isGlass = texPack.coatingId === "glass";
+    const isGilded = texPack.coatingId === "gilded";
+    const isCrimson = texPack.coatingId === "crimson";
+
+    const uniforms = {
+      uBaseTex: { value: texPack.baseTex },
+      uSigTex: { value: texPack.sigTex },
+      uTime: { value: 0 },
+      uFoilHue: { value: texPack.foilHue },
+      uHover: { value: 0 },
+      uFlash: { value: 0 },
+      uOstBoost: { value: ostMode ? 1.24 : 1.0 },
+      uCoatingMode: { value: isGlass ? 3.0 : isCrimson ? 2.0 : isGilded ? 1.0 : 0.0 },
+    };
+
+    const mat = new THREE.ShaderMaterial({
+      uniforms,
+      transparent: isGlass,
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vViewPos;
+        varying vec3 vWorldNormal;
+        varying vec3 vTangentX;
+        varying vec3 vTangentY;
+        void main() {
+          vUv = uv;
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vViewPos = -mvPos.xyz;
+          vWorldNormal = normalize(normalMatrix * normal);
+          vTangentX = normalize(normalMatrix * vec3(1.0, 0.0, 0.0));
+          vTangentY = normalize(normalMatrix * vec3(0.0, 1.0, 0.0));
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uBaseTex;
+        uniform sampler2D uSigTex;
+        uniform float uTime;
+        uniform float uFoilHue;
+        uniform float uHover;
+        uniform float uFlash;
+        uniform float uOstBoost;
+        uniform float uCoatingMode;
+        varying vec2 vUv;
+        varying vec3 vViewPos;
+        varying vec3 vWorldNormal;
+        varying vec3 vTangentX;
+        varying vec3 vTangentY;
+
+        vec3 hsv2rgb(vec3 c) {
+          vec4 K = vec4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
+          vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+          return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+        }
+
+        void main() {
+          vec3 V = normalize(vViewPos);
+          vec3 N = normalize(vWorldNormal);
+
+          // Real 6DoF tangent-space view angle for true parallax diorama shift!
+          float vx = dot(V, normalize(vTangentX));
+          float vy = dot(V, normalize(vTangentY));
+          vec2 viewShift = clamp(vec2(vx, vy), -0.75, 0.75);
+
+          // Recessed background filigree layer + elevated floating alchemy emblem
+          vec2 deepUv = vUv - viewShift * 0.022;
+          vec2 sigUv = vUv + viewShift * (0.044 + 0.016 * uHover);
+
+          vec4 baseCol = texture2D(uBaseTex, vUv);
+          vec4 sigCol = texture2D(uSigTex, clamp(sigUv, 0.002, 0.998));
+
+          // Subtle recessed constellation diamond grid reacting to head movement
+          vec2 grid = abs(fract(deepUv * vec2(12.0, 16.0)) - 0.5);
+          float gridLine = smoothstep(0.45, 0.495, max(grid.x, grid.y)) * 0.16;
+
+          // Iridescent 24K holographic diffraction foil band sweeping across viewing angle
+          float diag = vUv.x * 1.45 + vUv.y * 0.95 + vx * 1.9 + vy * 1.3 + sin(uTime * 1.1) * 0.12;
+          float foilBand = pow(0.5 + 0.5 * sin(diag * 7.5), 4.0);
+          float fresnel = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 2.1);
+
+          vec3 holoHue = hsv2rgb(vec3(fract(uFoilHue + diag * 0.24), 0.72, 1.0));
+          vec3 goldTint = vec3(1.0, 0.85, 0.42);
+          vec3 foilCol = mix(goldTint, holoHue, 0.56);
+
+          // Composite base + recessed lattice + parallax emblem
+          vec3 col = baseCol.rgb + goldTint * gridLine;
+          col = mix(col, sigCol.rgb * (1.10 + 0.28 * uHover), sigCol.a);
+
+          // Coating-specific 3A material enhancement
+          float foilPower = (0.14 + 0.22 * uHover + 0.16 * sigCol.a);
+          if (uCoatingMode > 2.5) {
+            // Glass: crisp prismatic refraction shimmer
+            col += vec3(0.50, 0.94, 1.0) * (fresnel * 0.55 + foilBand * 0.34);
+          } else if (uCoatingMode > 1.5) {
+            // Crimson: pulsing ruby veins
+            float pulse = 0.65 + 0.35 * sin(uTime * 3.8);
+            col += vec3(1.0, 0.18, 0.36) * (fresnel * 0.48 * pulse + foilBand * 0.22);
+          } else if (uCoatingMode > 0.5) {
+            // Gilded: radiant molten 24K sheen
+            col += vec3(1.0, 0.84, 0.32) * (foilBand * 0.42 + fresnel * 0.36);
+          }
+
+          col += foilCol * (foilBand * foilPower + fresnel * (0.20 + 0.16 * uHover));
+          col += vec3(1.0, 0.92, 0.68) * (uFlash * 0.92);
+          col *= uOstBoost;
+
+          float alpha = uCoatingMode > 2.5 ? 0.90 : 1.0;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+
+    return { mat, uniforms };
+  }
+
+  function createAlchemicalCardMesh(cardData, { name = "card", scale = 1.0, flat = false } = {}) {
+    const texPack = getAlchemicalCardTextures(cardData.suit, cardData.rank, cardData.coating || "none");
+    const { mat, uniforms } = makeParallaxMaterial(texPack);
 
     const group = new THREE.Group();
     group.name = name;
     group.scale.setScalar(scale);
 
-    // 1. Thick forged-brass 3D card body (only needed for floating hand & reward cards)
-    let body = null;
     if (!flat) {
-      body = new THREE.Mesh(frameGeo, frameMat);
-      body.name = `${name}-body`;
-      group.add(body);
+      const slab = new THREE.Mesh(frameGeo, frameMat);
+      slab.name = `${name}-slab`;
+      slab.castShadow = true;
+      group.add(slab);
     }
 
-    // 2. Single-Pass 6DoF True Parallax Holographic Foil Front Face
-    const uniforms = {
-      uBaseMap: { value: baseTex },
-      uParallaxMap: { value: parTex },
-      uTime: { value: 0 },
-      uHover: { value: 0 },
-      uSelected: { value: 0 },
-      uFoilHue: { value: spec.foilHue ?? 0.14 },
-      uOstGain: { value: ostMode ? 1.24 : 1.0 },
-    };
+    const front = new THREE.Mesh(faceGeo, mat);
+    front.name = `${name}-face`;
+    front.position.z = flat ? 0.004 : CARD_D * 0.5 + 0.003;
+    group.add(front);
 
-    const foilMat = new THREE.ShaderMaterial({
-      uniforms,
-      vertexShader: `
-        varying vec2 vUv;
-        varying vec3 vViewLocal;
-        void main() {
-          vUv = uv;
-          vec4 worldPos = modelMatrix * vec4(position, 1.0);
-          vec3 worldView = normalize(cameraPosition - worldPos.xyz);
-          // Transform world view direction into card's local tangent space (X=right, Y=up, Z=front normal)
-          mat3 invRot = transpose(mat3(modelMatrix));
-          vViewLocal = normalize(invRot * worldView);
-          gl_Position = projectionMatrix * viewMatrix * worldPos;
-        }
-      `,
-      fragmentShader: `
-        varying vec2 vUv;
-        varying vec3 vViewLocal;
-        uniform sampler2D uBaseMap;
-        uniform sampler2D uParallaxMap;
-        uniform float uTime;
-        uniform float uHover;
-        uniform float uSelected;
-        uniform float uFoilHue;
-        uniform float uOstGain;
-
-        vec3 baroqueRainbow(float t) {
-          // Refined 24K Gold -> Emerald -> Rose-Gold -> Warm Gold iridescent diffraction spectrum
-          vec3 a = vec3(0.72, 0.58, 0.42);
-          vec3 b = vec3(0.32, 0.34, 0.28);
-          vec3 c = vec3(1.0, 1.0, 1.0);
-          vec3 d = vec3(0.05, 0.30, 0.62);
-          return a + b * cos(6.28318 * (c * t + d));
-        }
-
-        void main() {
-          // True 6DoF view-angle parallax offset vector
-          vec2 pShift = vViewLocal.xy / max(abs(vViewLocal.z), 0.38);
-          pShift = clamp(pShift, vec2(-0.85), vec2(0.85));
-
-          // Layer 0: Deep recessed geometric starfield grid inside the card window (negative depth)
-          vec2 deepUv = vUv - pShift * 0.048;
-          vec2 grid = abs(fract(deepUv * vec2(8.0, 11.0)) - 0.5);
-          float starWeb = smoothstep(0.46, 0.49, max(grid.x, grid.y)) * 0.18;
-          float radialWin = 1.0 - smoothstep(0.18, 0.48, length((deepUv - vec2(0.5, 0.58)) * vec2(1.0, 1.35)));
-
-          // Layer 1: Base velvet, gold frame & crisp typography
-          vec4 baseCol = texture2D(uBaseMap, vUv);
-
-          // Layer 2: Inner parallax drop shadow beneath floating alchemy sigil
-          vec2 shUv = clamp(vUv - pShift * 0.012 + vec2(0.014, -0.014), 0.0, 1.0);
-          float shAlpha = texture2D(uParallaxMap, shUv).a * 0.58;
-
-          // Layer 3: Elevated floating embossed alchemy sigil (positive 6DoF parallax!)
-          vec2 embUv = clamp(vUv + pShift * 0.028, 0.0, 1.0);
-          vec4 embCol = texture2D(uParallaxMap, embUv);
-
-          // Iridescent 24K holographic diffraction foil reacting smoothly to head/hand viewing angle
-          float ndv = clamp(abs(vViewLocal.z), 0.0, 1.0);
-          float anglePhase = vViewLocal.x * 2.8 + vViewLocal.y * 1.9 + vUv.x * 1.1 + vUv.y * 0.8 + uFoilHue;
-          vec3 holo = baroqueRainbow(anglePhase + uTime * 0.09);
-
-          // Diagonal sweeping specular 24K foil sheen band
-          float sweepPos = dot(vUv - 0.5, vec2(0.75, 0.66)) + vViewLocal.x * 0.65 - vViewLocal.y * 0.35;
-          float sheen = exp(-pow((sweepPos - sin(uTime * 0.75 + uFoilHue * 6.28) * 0.35) * 6.2, 2.0));
-          float fresnel = pow(1.0 - ndv, 2.2);
-
-          // Border gold mask (catches strong holographic trim shimmer)
-          vec2 edgeD = abs(vUv - 0.5) * 2.0;
-          float borderMask = smoothstep(0.82, 0.94, max(edgeD.x, edgeD.y));
-
-          // Composite all 3 depth layers
-          vec3 col = baseCol.rgb;
-          col += holo * (starWeb * radialWin * (0.45 + 0.55 * uHover + 0.45 * uSelected));
-          col *= (1.0 - shAlpha * (1.0 - embCol.a));
-          col = mix(col, embCol.rgb, embCol.a);
-
-          // Apply 24K holographic foil diffraction onto embossed sigil + gold frame + hover sweep
-          float foilMask = clamp(embCol.a * 0.92 + borderMask * 0.85 + 0.16, 0.0, 1.0);
-          float foilEnergy = (0.24 + 0.42 * sheen + 0.38 * fresnel + 0.32 * uHover + 0.36 * uSelected);
-          col += holo * foilMask * foilEnergy * 0.56;
-
-          // Selection radiant gold outline boost
-          if (uSelected > 0.01) {
-            col += vec3(1.0, 0.84, 0.34) * borderMask * uSelected * 0.65;
-          }
-
-          col *= uOstGain;
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `,
-    });
-
-    const frontFace = new THREE.Mesh(faceGeo, foilMat);
-    frontFace.position.z = flat ? 0.002 : CARD_D * 0.5 + 0.002;
-    frontFace.userData.noCollider = !flat;
-    frontFace.userData.noHighlight = true;
-    group.add(frontFace);
-
-    return { group, body: body || frontFace, uniforms, spec };
+    return { group, uniforms, mat };
   }
 
-  return { createCardMesh, CARD_W, CARD_H, CARD_D };
-}
+  function createWorkshopCardMesh(offer, { name = "workshop-card", scale = 1.05 } = {}) {
+    const texPack = getWorkshopCardTextures(offer);
+    const { mat, uniforms } = makeParallaxMaterial(texPack);
 
-function makeCardBackTexture(THREE) {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 352;
-  const g = c.getContext("2d");
-  g.fillStyle = "#180812";
-  g.fillRect(0, 0, 256, 352);
-  g.strokeStyle = "#e6b84c";
-  g.lineWidth = 8;
-  g.strokeRect(14, 14, 228, 324);
-  g.strokeStyle = "#9e7226";
-  g.lineWidth = 3;
-  g.strokeRect(26, 26, 204, 300);
+    const group = new THREE.Group();
+    group.name = name;
+    group.scale.setScalar(scale);
 
-  // Symmetric Baroque scales emblem on card back
-  g.translate(128, 176);
-  g.strokeStyle = "#f2c95d";
-  g.lineWidth = 5;
-  g.beginPath();
-  g.arc(0, 0, 62, 0, Math.PI * 2);
-  g.stroke();
-  g.beginPath();
-  g.moveTo(0, -48);
-  g.lineTo(0, 48);
-  g.moveTo(-42, -16);
-  g.lineTo(42, -16);
-  g.stroke();
+    const slab = new THREE.Mesh(frameGeo, frameMat);
+    slab.name = `${name}-slab`;
+    group.add(slab);
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+    const front = new THREE.Mesh(faceGeo, mat);
+    front.name = `${name}-face`;
+    front.position.z = CARD_D * 0.5 + 0.003;
+    group.add(front);
+
+    return { group, uniforms, mat };
+  }
+
+  return { createAlchemicalCardMesh, createWorkshopCardMesh };
 }
