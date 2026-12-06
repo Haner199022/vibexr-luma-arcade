@@ -9,23 +9,36 @@ export function createStudioEnvMap(THREE, renderer) {
   pmrem.compileEquirectangularShader();
 
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x1a121c);
+  // Rich deep espresso-amber studio dome: deep dark crevices make 24K gold specular highlights truly BLING!
+  envScene.background = new THREE.Color(0x1b1108);
 
   const panels = [
-    // Warm 24K golden overhead softbox (makes brass/gold bevels gleam crisply!)
-    { pos: [4.0, 7.5, 4.2], size: [14, 14], col: 0xffe09e },
-    // Secondary warm amber kicker on right
-    { pos: [8.0, 3.2, -2.0], size: [10, 8], col: 0xffb85c },
-    // Cool alchemy emerald rim reflector on left
-    { pos: [-7.5, 3.2, -4.0], size: [11, 8], col: 0x3ef0b0 },
-    // Soft deep burgundy velvet under-bounce
-    { pos: [0, -6.5, 0], size: [16, 16], col: 0x521d2b, rotX: -Math.PI * 0.5 },
+    // Overhead warm 24K zenith strip (gives rich saturated golden reflection without blowing out to white)
+    { pos: [0.0, 8.0, 2.5], size: [11, 9], hdr: [1.55, 1.28, 0.82] },
+    // Front-right hero golden softbox
+    { pos: [5.8, 5.0, 6.2], size: [9, 8], hdr: [1.45, 1.12, 0.58] },
+    // Front-left subtle warm fill strip (keeps side gold faces luminous yet deeply contoured)
+    { pos: [-6.2, 4.0, 6.0], size: [8, 7], hdr: [1.10, 0.86, 0.44] },
+    // Right warm amber kicker
+    { pos: [8.5, 2.8, -1.2], size: [9, 6], hdr: [1.35, 0.94, 0.36] },
+    // Left occult emerald rim accent (preserves dark alchemy mystique)
+    { pos: [-8.2, 3.0, -3.5], size: [9, 6], hdr: [0.42, 1.15, 0.85] },
+    // Back-top crown rim strip
+    { pos: [0.0, 5.8, -7.8], size: [12, 5], hdr: [1.35, 1.00, 0.45] },
+    // Subtle dark burgundy-gold tabletop bounce
+    { pos: [0.0, -6.2, 1.5], size: [16, 16], hdr: [0.48, 0.28, 0.12], rotX: -Math.PI * 0.5 },
+    // 4 small high-contrast HDR jewelry sparkle bulbs for crisp bling-bling gold specular glints!
+    { pos: [2.6, 5.8, 5.4], size: [1.15, 1.15], hdr: [4.2, 3.4, 1.9] },
+    { pos: [-3.2, 5.5, 4.8], size: [1.05, 1.05], hdr: [3.8, 3.0, 1.6] },
+    { pos: [5.8, 2.4, 3.8], size: [1.0, 1.0], hdr: [3.6, 2.6, 1.2] },
+    { pos: [-4.8, 2.8, 4.2], size: [1.0, 1.0], hdr: [3.2, 2.5, 1.3] },
   ];
 
   const disposables = [];
   for (const p of panels) {
     const geo = new THREE.PlaneGeometry(p.size[0], p.size[1]);
-    const mat = new THREE.MeshBasicMaterial({ color: p.col, side: THREE.DoubleSide });
+    const col = new THREE.Color().setRGB(p.hdr[0], p.hdr[1], p.hdr[2]);
+    const mat = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, toneMapped: false });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(p.pos[0], p.pos[1], p.pos[2]);
     if (p.rotX !== undefined) mesh.rotation.x = p.rotX;
@@ -34,18 +47,18 @@ export function createStudioEnvMap(THREE, renderer) {
     disposables.push(geo, mat);
   }
 
-  const rt = pmrem.fromScene(envScene, 0.04);
+  const rt = pmrem.fromScene(envScene, 0.025);
   pmrem.dispose();
   for (const d of disposables) d.dispose();
   return rt;
 }
 
 /**
- * Single-pass OST Fresnel rim + hit-flash shader injection into MeshStandardMaterial.
+ * Single-pass OST Fresnel rim + Satin 24K Gold micro-glint + hit-flash shader injection into MeshStandardMaterial.
  * Zero extra draw calls, zero post-processing!
  */
 export function enhanceMaterialForOST(THREE, mat, {
-  rimColor = 0xffd770,
+  rimColor = 0xffdf78,
   rimStrength = 0.34,
   rimPower = 2.6,
   ostMode = false,
@@ -55,20 +68,20 @@ export function enhanceMaterialForOST(THREE, mat, {
 
   if (envMap) {
     mat.envMap = envMap;
-    mat.envMapIntensity = ostMode ? 1.32 : 1.06;
+    mat.envMapIntensity = ostMode ? 1.42 : 1.18;
   }
   if (mat.emissive && (mat.emissiveMap || mat.emissive.r + mat.emissive.g + mat.emissive.b > 0.02)) {
-    mat.emissiveIntensity = (mat.emissiveIntensity || 1.0) * (ostMode ? 1.28 : 1.05);
+    mat.emissiveIntensity = (mat.emissiveIntensity || 1.0) * (ostMode ? 1.20 : 1.02);
   }
 
   const uniforms = {
     uRimColor: { value: new THREE.Color(rimColor) },
-    uRimStrength: { value: rimStrength * (ostMode ? 1.45 : 0.85) },
+    uRimStrength: { value: rimStrength * (ostMode ? 1.28 : 0.72) },
     uRimPower: { value: rimPower },
     uFlash: { value: 0.0 },
   };
   mat.userData.ostUniforms = uniforms;
-  mat.customProgramCacheKey = () => `gilded_ost_v1_${ostMode ? "ost" : "std"}`;
+  mat.customProgramCacheKey = () => `gilded_ost_gold_v3_${ostMode ? "ost" : "std"}`;
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRimColor = uniforms.uRimColor;
@@ -90,8 +103,17 @@ export function enhanceMaterialForOST(THREE, mat, {
         `
         vec3 _nV = normalize(vNormal);
         vec3 _vD = normalize(vViewPosition);
-        float _fr = pow(1.0 - clamp(abs(dot(_nV, _vD)), 0.0, 1.0), uRimPower);
-        gl_FragColor.rgb += uRimColor * (_fr * uRimStrength) + vec3(1.0, 0.90, 0.55) * (uFlash * 0.72);
+        float _ndv = clamp(abs(dot(_nV, _vD)), 0.0, 1.0);
+        float _fr = pow(1.0 - _ndv, uRimPower);
+        // Satin 24K gold rich specular sheen + tactile micro-rough sparkle (never washes out to white!)
+        vec3 _hKey = normalize(_vD + normalize(vec3(0.35, 0.72, 0.60)));
+        float _ndh = clamp(dot(_nV, _hKey), 0.0, 1.0);
+        float _specBand = pow(_ndh, 24.0);
+        float _microGrain = fract(sin(dot(floor(gl_FragCoord.xy * 0.75) + _nV.xy * 23.0, vec2(12.9898, 78.233))) * 43758.5453);
+        float _sparkle = smoothstep(0.955, 1.0, _microGrain) * pow(_ndh, 8.0);
+        float _goldMask = smoothstep(0.55, 0.88, metalnessFactor) * smoothstep(0.14, 0.45, diffuseColor.r - diffuseColor.b * 0.65);
+        vec3 _goldBling = vec3(1.0, 0.78, 0.24) * (_specBand * 0.14 + _sparkle * 0.52) * _goldMask;
+        gl_FragColor.rgb += uRimColor * (_fr * uRimStrength) + _goldBling + vec3(1.0, 0.90, 0.55) * (uFlash * 0.72);
         #include <dithering_fragment>
         `
       );

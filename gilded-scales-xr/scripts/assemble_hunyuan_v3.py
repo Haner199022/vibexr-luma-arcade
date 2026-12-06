@@ -56,63 +56,77 @@ SPECS = {
     "alchemy_bell": {
         "target_h": 1.18, "target_tris": 16000, "tex_res": 1024,
         "emissive_mode": "amber_orb", "emissive_strength": 1.85, "yaw_deg": 0.0,
+        "gold_profile": "bell_wood_safe",
     },
     "arbiter_mask": {
         "target_h": 2.38, "target_tris": 20000, "tex_res": 1024,
         "emissive_mode": "amber_orb", "emissive_strength": 1.15, "yaw_deg": 0.0,
         "special": "arbiter_mask",
+        "gold_profile": "mask_silver_safe",
     },
     "brass_scales": {
         "target_h": 2.52, "target_tris": 20000, "tex_res": 1024,
         "emissive_mode": "emerald_gem", "emissive_strength": 1.85, "yaw_deg": 0.0,
         "special": "brass_scales",
+        "gold_profile": "full_gold_velvet_safe",
     },
     "brazier_urn": {
         "target_h": 0.96, "target_tris": 16000, "tex_res": 1024,
         "emissive_mode": "cyan_violet_flame", "emissive_strength": 2.15, "yaw_deg": 0.0,
+        "gold_profile": "warm_trim_only",
     },
     "obsidian_target": {
         "target_h": 0.92, "target_tris": 14000, "tex_res": 1024,
         "emissive_mode": "crimson_runes", "emissive_strength": 2.35, "yaw_deg": 0.0,
+        "gold_profile": "iron_gold_trim",
     },
     "blood_amber": {
         "target_h": 0.68, "target_tris": 12000, "tex_res": 1024,
         "emissive_mode": "crimson_gem", "emissive_strength": 2.15, "yaw_deg": 0.0,
+        "gold_profile": "full_gold_crimson_safe",
     },
     "gold_weight": {
         "target_h": 0.32, "target_tris": 6000, "tex_res": 512,
         "emissive_mode": "warm_gold_subtle", "emissive_strength": 0.38, "yaw_deg": 0.0,
         "single_mesh": True,
+        "gold_profile": "pure_gold",
     },
     "curse_chain": {
         "target_h": 0.34, "target_tris": 14000, "tex_res": 1024,
         "emissive_mode": "crimson_runes", "emissive_strength": 2.20, "yaw_deg": 0.0,
         "special": "curse_chain",
+        "gold_profile": "iron_gold_trim",
     },
     "relic_hourglass": {
         "target_h": 0.98, "target_tris": 14000, "tex_res": 1024,
         "emissive_mode": "emerald_gem", "emissive_strength": 1.85, "yaw_deg": 0.0,
+        "gold_profile": "hourglass_glass_safe",
     },
     "relic_astrolabe": {
         "target_h": 0.92, "target_tris": 14000, "tex_res": 1024,
         "emissive_mode": "amber_orb", "emissive_strength": 1.65, "yaw_deg": 0.0,
+        "gold_profile": "pure_gold",
     },
     "relic_flask": {
         "target_h": 0.94, "target_tris": 14000, "tex_res": 1024,
         "emissive_mode": "sapphire_liquid", "emissive_strength": 0.85, "yaw_deg": 0.0,
+        "gold_profile": "warm_trim_only",
     },
     "relic_raven": {
         "target_h": 0.84, "target_tris": 18000, "tex_res": 1024,
         "emissive_mode": "violet_crystal", "emissive_strength": 2.20, "yaw_deg": 0.0,
+        "gold_profile": "raven_ivory_safe",
     },
     "relic_prism": {
         "target_h": 0.96, "target_tris": 12000, "tex_res": 1024,
         "emissive_mode": "violet_crystal", "emissive_strength": 2.25, "yaw_deg": 0.0,
+        "gold_profile": "warm_trim_only",
     },
     "relic_chalice": {
         "target_h": 0.88, "target_tris": 14000, "tex_res": 1024,
         "emissive_mode": "warm_gold_subtle", "emissive_strength": 0.35, "yaw_deg": 0.0,
         "special": "relic_chalice",
+        "gold_profile": "pure_gold",
     },
 }
 
@@ -306,10 +320,140 @@ def build_selective_emissive_image(src_img, mode: str, out_name: str, max_dim: i
     return em_img
 
 
+def remaster_bronze_to_royal_gold(base_img, mr_img, profile: str, seed: int = 42):
+    """
+    Pixel-level 24K Satin Brushed Royal Gold PBR Remaster!
+    Transforms dark oxidized bronze into gleaming bling-bling 24K gold with tactile micro-roughness (0.19-0.33),
+    while strictly protecting crimson velvet/gems, obsidian, ivory bone, cold silver, blue liquid & emerald accents.
+    """
+    if base_img is None:
+        return
+    w, h = base_img.size[0], base_img.size[1]
+    if w <= 0 or h <= 0:
+        return
+
+    pix = np.empty(w * h * 4, dtype=np.float32)
+    base_img.pixels.foreach_get(pix)
+    rgba = pix.reshape((h, w, 4))
+    r, g, b = rgba[:, :, 0], rgba[:, :, 1], rgba[:, :, 2]
+
+    mr_rgba = None
+    metal_ch = np.full((h, w), 0.9, dtype=np.float32)
+    if mr_img is not None and mr_img.size[0] == w and mr_img.size[1] == h:
+        mpix = np.empty(w * h * 4, dtype=np.float32)
+        mr_img.pixels.foreach_get(mpix)
+        mr_rgba = mpix.reshape((h, w, 4))
+        metal_ch = mr_rgba[:, :, 2]
+
+    lum = 0.299 * r + 0.587 * g + 0.114 * b
+    max_c = np.maximum(np.maximum(r, g), b)
+    min_c = np.minimum(np.minimum(r, g), b)
+    sat = (max_c - min_c) / np.maximum(max_c, 1e-4)
+
+    # Universal non-gold material protectors (gems, velvet, crystals, flame, glass)
+    is_crimson = (r > g * 1.62 + 0.04) & (r > b * 1.45)
+    is_emerald = (g > r * 1.12 + 0.025) & (g > b * 1.02)
+    is_blue_cyan = (b > r * 1.08 + 0.02)
+    is_violet = (b > g * 1.18 + 0.02) & (r > g * 1.08)
+    is_amber_glow = (r > 0.72) & (g > 0.42) & (b < 0.28)  # Keep glowing amber orbs glowing!
+    protected = is_crimson | is_emerald | is_blue_cyan | is_violet
+
+    if profile == "pure_gold":
+        # Entire object is royal 24K gold sculpture (gold_weight, relic_chalice, relic_astrolabe)
+        mask = (~protected).astype(np.float32)
+    elif profile == "full_gold_velvet_safe":
+        # brass_scales: keep crimson velvet pads & emerald pillar gem; turn all dark bronze to gleaming 24K gold!
+        velvet_dark = (r > g * 1.32) & (r > b * 1.15) & (g < 0.22)
+        mask = (~(protected | velvet_dark)).astype(np.float32)
+    elif profile == "full_gold_crimson_safe":
+        # blood_amber: protect the deep dark-red blood amber gemstone & lava core; turn dragon claws + octagonal base to 24K gold!
+        gem_red = (r > g * 1.38 + 0.015) & (r > b * 1.35)
+        mask = (~(protected | gem_red)).astype(np.float32)
+    elif profile == "bell_wood_safe":
+        # alchemy_bell: protect warm brown walnut wood base (higher R/G ratio & lower metallic) + glowing top amber orb
+        is_wood = (metal_ch < 0.42) & (r > g * 1.24) & (lum < 0.48)
+        mask = (~(protected | is_wood | is_amber_glow)).astype(np.float32)
+    elif profile == "mask_silver_safe":
+        # arbiter_mask: keep cold silver porcelain face (low warm-gold saturation) & dark iron gear teeth; turn gold crown/rims/outer ring to blazing 24K gold!
+        warm_gold = (r > b * 1.18 + 0.03) & (g > b * 1.08 + 0.02) & (sat > 0.22) & (lum > 0.14)
+        mask = (warm_gold & (~protected) & (~is_amber_glow)).astype(np.float32)
+    elif profile == "hourglass_glass_safe":
+        # relic_hourglass: keep translucent neutral gray/white glass bulb & emerald sand; turn serpent pillars & caps to 24K gold!
+        is_glass = (sat < 0.17) & (lum > 0.24)
+        mask = (~(protected | is_glass)).astype(np.float32)
+    elif profile == "raven_ivory_safe":
+        # relic_raven: keep pale ivory bone skull (high luminance, low-to-medium sat, higher blue); turn ornate gold beak, crown & pedestal to 24K gold!
+        is_ivory = (lum > 0.46) & (b > 0.34) & (sat < 0.34)
+        warm_metal = (r > b * 1.14 + 0.02) & (g > b * 1.05 + 0.01)
+        mask = (warm_metal & (~protected) & (~is_ivory)).astype(np.float32)
+    elif profile == "iron_gold_trim":
+        # obsidian_target & curse_chain: keep obsidian/forged black iron dark & ominous, polish rivets/trim edges with subtle warm gold sheen
+        warm_rivet = (r > b * 1.14 + 0.02) & (g > b * 1.05) & (lum > 0.18)
+        mask = (warm_rivet & (~protected)).astype(np.float32)
+    else:
+        # warm_trim_only (brazier_urn, relic_flask, relic_prism): keep black obsidian/iron/blue liquid/flames; turn bronze filigree/cage/feet/ring/cap/base to bright 24K gold!
+        warm_bronze = (r > b * 1.10 + 0.015) & (g > b * 1.02 + 0.008) & (lum > 0.09)
+        mask = (warm_bronze & (~protected)).astype(np.float32)
+
+    # Soft 3x3 box-blur mask slightly so material transitions stay silky smooth (zero jagged seams)
+    if mask.max() < 0.05:
+        return
+    m_pad = np.pad(mask, 1, mode="edge")
+    mask_smooth = (
+        m_pad[0:-2, 0:-2] + m_pad[0:-2, 1:-1] + m_pad[0:-2, 2:] +
+        m_pad[1:-1, 0:-2] + m_pad[1:-1, 1:-1] * 2.0 + m_pad[1:-1, 2:] +
+        m_pad[2:, 0:-2]   + m_pad[2:, 1:-1]   + m_pad[2:, 2:]
+    ) / 10.0
+
+    # Normalize sculptural relief detail within gold regions so every Baroque scroll & groove stays razor-crisp!
+    gold_lums = lum[mask_smooth > 0.4]
+    if len(gold_lums) < 100:
+        return
+    lo = float(np.percentile(gold_lums, 6))
+    hi = float(np.percentile(gold_lums, 96))
+    span = max(0.18, hi - lo)
+    detail = np.clip((lum - lo) / span, 0.0, 1.0)
+    # Sculpted contrast curve: rich honey-amber crevices -> luminous 24K royal gold midtones -> champagne-gold gleaming ridges
+    t = np.power(detail, 0.64)
+
+    # 3-stop Royal 24K Gold gradient (sRGB):
+    #   crevice (0.0) -> (0.56, 0.36, 0.10)
+    #   body    (0.5) -> (0.95, 0.76, 0.30)
+    #   ridge   (1.0) -> (1.00, 0.93, 0.62)
+    t_lo = np.clip(t * 2.0, 0.0, 1.0)
+    t_hi = np.clip((t - 0.5) * 2.0, 0.0, 1.0)
+    gold_r = np.where(t < 0.5, 0.56 + (0.95 - 0.56) * t_lo, 0.95 + (1.00 - 0.95) * t_hi)
+    gold_g = np.where(t < 0.5, 0.36 + (0.76 - 0.36) * t_lo, 0.76 + (0.93 - 0.76) * t_hi)
+    gold_b = np.where(t < 0.5, 0.10 + (0.30 - 0.10) * t_lo, 0.30 + (0.62 - 0.30) * t_hi)
+
+    rgba[:, :, 0] = r * (1.0 - mask_smooth) + gold_r * mask_smooth
+    rgba[:, :, 1] = g * (1.0 - mask_smooth) + gold_g * mask_smooth
+    rgba[:, :, 2] = b * (1.0 - mask_smooth) + gold_b * mask_smooth
+    base_img.pixels.foreach_set(rgba.ravel())
+    base_img.pack()
+
+    # Remaster MetallicRoughness for tactile bling-bling brushed/hammered 24K gold!
+    if mr_rgba is not None:
+        rng = np.random.default_rng(seed)
+        # Fine tactile micro-grain + subtle horizontal satin brush streaks (gives authentic roughly-brushed gold shimmer!)
+        micro = rng.normal(0.0, 0.032, size=(h, w)).astype(np.float32)
+        brush = rng.normal(0.0, 0.022, size=(h, max(1, w // 8))).astype(np.float32)
+        brush = np.repeat(brush, int(math.ceil(w / brush.shape[1])), axis=1)[:, :w]
+        # Convex ridges shine crisply (roughness ~0.18), recessed antique filigree satin-matte (~0.34)
+        target_rough = np.clip(0.33 - 0.14 * detail + micro + brush, 0.15, 0.38)
+        target_metal = np.clip(0.88 + 0.08 * detail, 0.86, 0.96)
+
+        mr_rgba[:, :, 1] = mr_rgba[:, :, 1] * (1.0 - mask_smooth) + target_rough * mask_smooth
+        mr_rgba[:, :, 2] = mr_rgba[:, :, 2] * (1.0 - mask_smooth) + target_metal * mask_smooth
+        mr_img.pixels.foreach_set(mr_rgba.ravel())
+        mr_img.pack()
+
+
 def enhance_materials(obj, spec):
     tex_res = spec.get("tex_res", 1024)
     em_mode = spec.get("emissive_mode", "warm_gold_subtle")
     em_str = spec.get("emissive_strength", 0.5)
+    gold_profile = spec.get("gold_profile", "warm_trim_only")
     processed_imgs = set()
 
     for mat in obj.data.materials:
@@ -324,40 +468,43 @@ def enhance_materials(obj, spec):
         if not bsdf:
             continue
 
-        # Resize all embedded textures cleanly
+        # Resize all embedded textures cleanly & identify BaseColor + MetallicRoughness maps
         base_img = None
+        mr_img = None
         for n in nt.nodes:
             if n.type == "TEX_IMAGE" and n.image:
                 if n.image.name not in processed_imgs:
                     downscale_image(n.image, tex_res)
                     processed_imgs.add(n.image.name)
-                # Check if linked to Base Color
                 for out_s in n.outputs:
                     for lk in out_s.links:
                         if lk.to_node == bsdf and lk.to_socket.name == "Base Color":
                             base_img = n.image
+                        elif lk.to_node.type == "SEPARATE_COLOR" or "metallic" in n.image.name.lower() or "rough" in n.image.name.lower():
+                            mr_img = n.image
 
-        # Inject selective emissive texture or subtle emissive factor
+        # 1. Extract selective OST emissive texture BEFORE gold tinting so gems/flames/runes stay pure!
         em_img = None
         if base_img is not None:
             em_img = build_selective_emissive_image(base_img, em_mode, f"{obj.name}_emissive", max_dim=512)
+
+        # 2. Remaster dark antique bronze into gleaming roughly-brushed 24K Royal Gold!
+        if base_img is not None:
+            remaster_bronze_to_royal_gold(base_img, mr_img, gold_profile, seed=abs(hash(obj.name)) % 100000)
+
         if em_img is not None:
             em_node = nt.nodes.new("ShaderNodeTexImage")
             em_node.image = em_img
             nt.links.new(em_node.outputs["Color"], bsdf.inputs["Emission Color"])
             bsdf.inputs["Emission Strength"].default_value = em_str
         else:
-            bsdf.inputs["Emission Color"].default_value = (0.32, 0.22, 0.08, 1.0)
-            bsdf.inputs["Emission Strength"].default_value = 0.22
+            bsdf.inputs["Emission Color"].default_value = (0.45, 0.32, 0.08, 1.0)
+            bsdf.inputs["Emission Strength"].default_value = 0.24
 
-        # Slight PBR polish for glass/flask/hourglass and dark bronze scales
+        # Slight PBR polish for glass/flask/hourglass
         if em_mode in ("sapphire_liquid", "amber_sand"):
             if not bsdf.inputs["Roughness"].is_linked:
-                bsdf.inputs["Roughness"].default_value = min(0.24, bsdf.inputs["Roughness"].default_value)
-        if obj.name == "brass_scales" and base_img is not None:
-            # Lift dark antique bronze slightly so embossed scrolls gleam under candlelight
-            if not bsdf.inputs["Roughness"].is_linked:
-                bsdf.inputs["Roughness"].default_value = min(0.32, bsdf.inputs["Roughness"].default_value)
+                bsdf.inputs["Roughness"].default_value = min(0.22, bsdf.inputs["Roughness"].default_value)
 
 
 def make_emissive_mat(name, base_col, em_col, strength=2.2, metallic=0.1, roughness=0.16):
@@ -658,8 +805,8 @@ def rig_arbiter_mask(obj, spec):
     eye_z = 0.5 * (lz + rz)
     eye_y = 0.5 * (ly + ry) + 0.028  # Nestled cleanly inside sculpted almond gold eyelids!
 
-    m_iron = make_metal_mat("Mask_MechIron", (0.04, 0.04, 0.06), 0.85, 0.25, (0.04, 0.01, 0.01), 0.12)
-    m_gold = make_metal_mat("Mask_ClockGold", (0.88, 0.66, 0.22), 0.92, 0.22, (0.30, 0.18, 0.04), 0.28)
+    m_iron = make_metal_mat("Mask_MechIron", (0.14, 0.14, 0.18), 0.88, 0.26, (0.05, 0.02, 0.02), 0.12)
+    m_gold = make_metal_mat("Mask_ClockGold", (1.00, 0.80, 0.34), 0.94, 0.24, (0.38, 0.25, 0.05), 0.30)
     # Deep AgX-safe blood crimson (never pastel pink!)
     m_ruby = make_emissive_mat("Mask_CrimsonPupil", (0.34, 0.004, 0.008), (0.95, 0.010, 0.018), strength=2.2)
 
@@ -768,8 +915,8 @@ def render_qa_turntable(asset_id: str, objs, out_png: Path):
     world.use_nodes = True
     bg = world.node_tree.nodes.get("Background")
     if bg:
-        bg.inputs["Color"].default_value = (0.04, 0.032, 0.048, 1.0)
-        bg.inputs["Strength"].default_value = 0.9
+        bg.inputs["Color"].default_value = (0.12, 0.085, 0.045, 1.0)
+        bg.inputs["Strength"].default_value = 1.65
 
     # Compute overall bounds
     gmin = Vector((1e9, 1e9, 1e9))
@@ -889,6 +1036,37 @@ def process_one(asset_id: str, spec: dict, render_qa: bool = True):
     return True
 
 
+def remaster_alchemy_table_gold():
+    """Upgrade the 15th asset (alchemy_table.glb) brass rails, corner caps & pedestals to matching brushed 24K royal gold!"""
+    src_table = ROOT / "assets" / "glb_v2_backup" / "alchemy_table.glb"
+    if not src_table.is_file():
+        src_table = OUT_DIR / "alchemy_table.glb"
+    reset_scene()
+    bpy.ops.import_scene.gltf(filepath=str(src_table))
+    for mat in bpy.data.materials:
+        if "brass" not in mat.name.lower():
+            continue
+        nt = mat.node_tree
+        bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if not bsdf:
+            continue
+        base_img = None
+        for n in nt.nodes:
+            if n.type == "TEX_IMAGE" and n.image:
+                for lk in n.outputs["Color"].links:
+                    if lk.to_node == bsdf and lk.to_socket.name == "Base Color":
+                        base_img = n.image
+        if base_img is not None:
+            remaster_bronze_to_royal_gold(base_img, None, "pure_gold", seed=999)
+        bsdf.inputs["Metallic"].default_value = 0.94
+        bsdf.inputs["Roughness"].default_value = 0.25
+        bsdf.inputs["Emission Color"].default_value = (0.55, 0.38, 0.10, 1.0)
+        bsdf.inputs["Emission Strength"].default_value = 0.18
+    objs = get_mesh_objs()
+    kb = export_glb(objs, OUT_DIR / "alchemy_table.glb", jpeg_quality=86)
+    print(f"[OK] {'alchemy_table':18s} | remastered Table_Brass -> 24K satin gold | out={kb:6.1f} KB")
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     only = None
@@ -901,13 +1079,17 @@ def main():
 
     ok = 0
     total = 0
+    if only is None or "alchemy_table" in only:
+        total += 1
+        remaster_alchemy_table_gold()
+        ok += 1
     for asset_id, spec in SPECS.items():
         if only and asset_id not in only:
             continue
         total += 1
         if process_one(asset_id, spec, render_qa=not no_qa):
             ok += 1
-    print(f"\n=== ASSEMBLE HUNYUAN V3 COMPLETE: {ok}/{total} ===")
+    print(f"\n=== ASSEMBLE HUNYUAN V3 (24K ROYAL GOLD) COMPLETE: {ok}/{total} ===")
 
 
 if __name__ == "__main__":

@@ -127,17 +127,17 @@ const GildedScalesV2XR = {
     rt.prevShadowType = ctx.app.renderer.shadowMap.type;
 
     ctx.app.renderer.toneMapping = T.ACESFilmicToneMapping;
-    ctx.app.renderer.toneMappingExposure = ostMode ? 1.24 : 1.10;
+    ctx.app.renderer.toneMappingExposure = ostMode ? 1.12 : 0.96;
 
     const envRT = createStudioEnvMap(T, ctx.app.renderer);
     rt.envRT = envRT;
 
-    // 3-Point Occult Candlelight + Emerald Rim Rig (Rule 66a: soft shadows ONLY in HIGH mode on desktop/VST; 0 shadows on OST!)
-    const hemi = new T.HemisphereLight(0xffe6b2, 0x321424, ostMode ? 0.98 : 0.80);
+    // 4-Point Royal 24K Gold Jewelry + Occult Rim Rig (rich dark crimson velvet contrast + gleaming 24K gold reliefs!)
+    const hemi = new T.HemisphereLight(0xffe6b0, 0x2b160e, ostMode ? 0.74 : 0.58);
     ctx.root.add(hemi);
 
-    const keyLight = new T.DirectionalLight(0xffdba0, ostMode ? 2.25 : 2.05);
-    keyLight.position.set(1.8, 3.4, 2.2);
+    const keyLight = new T.DirectionalLight(0xffe2a8, ostMode ? 2.05 : 1.85);
+    keyLight.position.set(1.8, 3.4, 2.6);
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.camera.near = 0.4;
     keyLight.shadow.camera.far = 8.0;
@@ -149,11 +149,16 @@ const GildedScalesV2XR = {
     ctx.root.add(keyLight);
     rt.keyLight = keyLight;
 
-    const rimLight = new T.DirectionalLight(0x4cf0b5, ostMode ? 1.36 : 1.08);
+    // Gentle front low-angle warm gold grazing fill so embossed scrolls shimmer without washing out crimson velvet
+    const frontGoldFill = new T.DirectionalLight(0xffd278, ostMode ? 0.68 : 0.52);
+    frontGoldFill.position.set(-1.4, 1.5, 3.4);
+    ctx.root.add(frontGoldFill);
+
+    const rimLight = new T.DirectionalLight(0x4cf0b5, ostMode ? 1.18 : 0.92);
     rimLight.position.set(-2.6, 2.4, -1.8);
     ctx.root.add(rimLight);
 
-    const occultFill = new T.DirectionalLight(0x9a4dff, ostMode ? 0.72 : 0.56);
+    const occultFill = new T.DirectionalLight(0x9f5cff, ostMode ? 0.64 : 0.48);
     occultFill.position.set(2.4, 1.8, -2.4);
     ctx.root.add(occultFill);
 
