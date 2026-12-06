@@ -343,12 +343,12 @@
         <div class="eyebrow"><span class="dot"></span>VITURE LUMA ULTRA · 52° 6DoF &amp; HAND TRACKING · VIBEXR v0.9.27</div>
         <h1>微缩工艺品级 WebXR 游戏矩阵</h1>
         <p class="lead">
-          五款专为 <strong>VITURE Luma Ultra（1200p/120Hz · 1500 nits Sony Micro-OLED 加色透视 · 52° FOV）</strong> 打造的独立单入口 WebXR 垂直切片。全部采用 Blender 5.2.0 LTS Cycles METAL GPU 分材质精雕烘焙，零修改 vibeXR 官方框架，通过 Gate 1 资产 CI 与 Gate 2 真浏览器自动化全绿回归。
+          八款专为 <strong>VITURE Luma Ultra（1200p/120Hz · 1500 nits Sony Micro-OLED 加色透视 · 52° FOV）</strong> 打造的独立单入口 WebXR 垂直切片（Season 1 五部曲 + Season 2 第一梯队三部曲）。全部采用 Blender 5.2.0 LTS Cycles METAL GPU 分材质精雕烘焙，零修改 vibeXR 官方框架，通过 Gate 1 资产 CI 与 Gate 2 真浏览器自动化全绿回归。
         </p>
       </div>
       <div class="spec-strip">
-        <div class="spec-pill"><strong>5 / 5 全部独立自包含</strong>vibeXR Framework SHA-256 零修改</div>
-        <div class="spec-pill"><strong>&lt; 71 Draw Calls</strong>0 实时 ShadowMap · 单 Pass OST Fresnel</div>
+        <div class="spec-pill"><strong>8 / 8 全部独立自包含</strong>vibeXR Framework SHA-256 零修改</div>
+        <div class="spec-pill"><strong>&lt; 74 Draw Calls</strong>0 实时 ShadowMap · 单 Pass OST Fresnel</div>
         <div class="spec-pill"><strong>一键光学模式预览</strong>支持 <code>?display=ost</code> 纯黑加色透视</div>
       </div>
     </header>
@@ -356,15 +356,72 @@
     <section class="grid" id="arcadeGrid"></section>
 
     <footer>
-      <div>全部 5 款作品均支持桌面鼠标/键盘试玩与 WebXR 头显直连（Enter XR）</div>
-      <div>Local Arcade Hub · Blender 5.2 LTS Cycles METAL + Three.js r186 + Web Audio</div>
+      <div>全部 8 款作品均支持桌面鼠标/键盘试玩与 WebXR 头显直连（Enter XR）</div>
+      <div>VITURE Luma Ultra Arcade Hub · Blender 5.2 LTS Cycles METAL + Three.js r186 + Web Audio</div>
     </footer>
   </main>
 
   <script>
     const GAMES = [
       {
-        num: "01 · NEW",
+        num: "S2 · 01 NEW",
+        title: "金缮棋阵 · KINTSUGI TACTICS",
+        genre: "微缩立体战术战棋",
+        path: "./kintsugi-tactics-xr/",
+        desc: "24K 白瓷金缮战棋 × 漆黑玄武岩熔裂沙盘（类《陷阵之志》）。敌方 3D 红光抛物线锁定意图 100% 透明；操控重盾骑、光矢弩与震荡僧走位击退敌人——推入熔岩瞬间秒杀或撞歪锁定线使其误伤落空。",
+        controls: "点击棋子与亮格（或 1/2/3 选棋），悬停预览 3D 金色推挤连锁，U 悔棋、Space 结束回合。",
+        metrics: [
+          { label: "GLB 体积", val: "1.67 MB" },
+          { label: "峰值性能", val: "73 DC · 46.9K" },
+          { label: "Gate 2", val: "32/32 PASS" }
+        ],
+        shots: [
+          { label: "Cycles 影棚", src: "./kintsugi-tactics-xr/test-artifacts/studio_hero.png" },
+          { label: "推挤改向", src: "./kintsugi-tactics-xr/test-artifacts/03_combat_impact.png" },
+          { label: "熔岩预演", src: "./kintsugi-tactics-xr/test-artifacts/02_aim_knockback.png" },
+          { label: "OST 光学", src: "./kintsugi-tactics-xr/test-artifacts/04_ost_mode.png" }
+        ]
+      },
+      {
+        num: "S2 · 02 NEW",
+        title: "金秤密牌 · GILDED SCALES",
+        genre: "实体卡牌炼金博弈",
+        path: "./gilded-scales-xr/",
+        desc: "巴洛克暗金炼金牌桌 × 6DoF 单 Pass 真视差全息烫金卡 × 物理双盘青铜天平（类《邪恶冥刻》×《小丑牌》）。组合液金翻倍与星象倍率，敲响黄铜手铃令黄金砝码叮当砸入天平倾覆对手，闯关三选一强化卡构筑。",
+        controls: "点选或按 1–5 出牌上槽，点击黄铜手铃 / Space 敲铃连击结算，通关点选 3D 悬浮赏赐卡。",
+        metrics: [
+          { label: "GLB 体积", val: "1.24 MB" },
+          { label: "峰值性能", val: "73 DC · 23.9K" },
+          { label: "Gate 2", val: "32/32 PASS" }
+        ],
+        shots: [
+          { label: "Cycles 影棚", src: "./gilded-scales-xr/test-artifacts/studio_hero.png" },
+          { label: "天平倾覆", src: "./gilded-scales-xr/test-artifacts/03_scales_tipped_reward.png" },
+          { label: "骑士列阵", src: "./gilded-scales-xr/test-artifacts/02_cards_and_combo.png" },
+          { label: "OST 光学", src: "./gilded-scales-xr/test-artifacts/04_ost_mode.png" }
+        ]
+      },
+      {
+        num: "S2 · 03 NEW",
+        title: "深渊潜航 · ABYSSAL HELM",
+        genre: "透明全息深海驾驶舱",
+        path: "./abyssal-helm-xr/",
+        desc: "专为 OST 加色透视打造的 >82% 通透钛合金球形深海驾驶舱。实体操作油门拉杆、中央双环陀螺声呐球与扫描柄；激发 3D 球面声呐波扫亮热泉峡谷，锁定采集 0-骨骼柔美游动的幽光巨鲲、星脉水母与深渊鳐。",
+        controls: "点击/拖拽实体拉杆、声呐球与扫描柄，或键盘 W/S 调速、A/D 偏舵、Q 发射声呐、Space 生态扫描。",
+        metrics: [
+          { label: "GLB 体积", val: "2.12 MB" },
+          { label: "峰值性能", val: "69 DC · 45.0K" },
+          { label: "Gate 2", val: "29/29 PASS" }
+        ],
+        shots: [
+          { label: "巨鲲扫描", src: "./abyssal-helm-xr/test-artifacts/03_whale_scanning.png" },
+          { label: "声呐脉冲", src: "./abyssal-helm-xr/test-artifacts/02_sonar_pulse.png" },
+          { label: "Cycles 影棚", src: "./abyssal-helm-xr/test-artifacts/studio_hero.png" },
+          { label: "OST 光学", src: "./abyssal-helm-xr/test-artifacts/04_ost_mode.png" }
+        ]
+      },
+      {
+        num: "S1 · 01",
         title: "星仪密匣 · ASTROLABE ZERO",
         genre: "机械光学解谜盒",
         path: "./astrolabe-zero-xr/",
@@ -383,7 +440,7 @@
         ]
       },
       {
-        num: "02 · NEW",
+        num: "S1 · 02",
         title: "PIGMENT. 琉璃弹珠 XR",
         genre: "3D 发光立体弹珠台",
         path: "./pigment-pinball-xr/",
@@ -402,7 +459,7 @@
         ]
       },
       {
-        num: "03 · NEW",
+        num: "S1 · 03",
         title: "光矢回响 · AEGIS PULSE",
         genre: "正面子弹时间弹反",
         path: "./aegis-pulse-xr/",
@@ -421,7 +478,7 @@
         ]
       },
       {
-        num: "04 · NEW",
+        num: "S1 · 04",
         title: "重屏灯匣 · LUMINA SCREEN",
         genre: "立体书 × 光影折屏解谜",
         path: "./lumina-screen-xr/",
@@ -440,7 +497,7 @@
         ]
       },
       {
-        num: "00 · CLASSIC",
+        num: "S1 · 00",
         title: "云崖灯守 · LANTERN GUARD XR",
         genre: "宋韵青绿浮空微缩塔防",
         path: "./lantern-guard-xr/",

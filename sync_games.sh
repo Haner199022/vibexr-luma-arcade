@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Sync all 5 standalone vibeXR game directories from parent workspace into this release repo
+# Sync all 8 standalone vibeXR game directories from parent workspace into this release repo
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PARENT_DIR="$(dirname "$SCRIPT_DIR")"
 
 GAMES=(
+  "kintsugi-tactics-xr"
+  "gilded-scales-xr"
+  "abyssal-helm-xr"
   "astrolabe-zero-xr"
   "pigment-pinball-xr"
   "aegis-pulse-xr"
@@ -27,4 +30,4 @@ for g in "${GAMES[@]}"; do
   echo "Synced $g"
 done
 
-echo "All 5 XR games synced successfully."
+echo "All 8 XR games synced successfully."
