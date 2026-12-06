@@ -204,7 +204,7 @@ export function createSimulation({
 
   const scaleBadge = createFloatingBadge(THREE, 1.36, 0.34);
   scaleBadge.mesh.name = "scales-target-badge";
-  scaleBadge.mesh.position.set(SCALES_POS[0], 2.84, SCALES_POS[2]);
+  scaleBadge.mesh.position.set(SCALES_POS[0], 3.30, SCALES_POS[2]);
   stageLogical.add(scaleBadge.mesh);
 
   function updateScalesTarget(snap = false) {
@@ -292,7 +292,7 @@ export function createSimulation({
   pactGroup.add(pactHit);
 
   const pactBadge = createFloatingBadge(THREE, 0.92, 0.26);
-  pactBadge.mesh.position.set(BLOOD_PACT_POS[0] - 0.05, 0.96, BLOOD_PACT_POS[2]);
+  pactBadge.mesh.position.set(BLOOD_PACT_POS[0] - 0.34, 0.96, BLOOD_PACT_POS[2]);
   stageLogical.add(pactBadge.mesh);
 
   ctx.add(pactHit, { near: true, far: true, precise: true, highlight: false }).on("tap", () => {
@@ -324,7 +324,7 @@ export function createSimulation({
   bellGroup.add(bellHit);
 
   const bellBadge = createFloatingBadge(THREE, 0.92, 0.28);
-  bellBadge.mesh.position.set(BELL_POS[0], 1.44, BELL_POS[2]);
+  bellBadge.mesh.position.set(BELL_POS[0] + 0.16, 1.54, BELL_POS[2]);
   bellBadge.update("🔔 敲铃结算", "#ffd166", "#fff2b2");
   stageLogical.add(bellBadge.mesh);
 
@@ -988,7 +988,7 @@ export function createSimulation({
       mesh: m,
       sx: startX, sy: 0.42, sz: startZ,
       tx: SCALES_POS[0] - 0.78, ty: 1.28, tz: SCALES_POS[2] - 0.18,
-      t: 0, dur: 0.42, kind: heavy ? "heavy_gold" : "gold",
+      t: 0, dur: 0.24, kind: heavy ? "heavy_gold" : "gold",
     });
   }
 

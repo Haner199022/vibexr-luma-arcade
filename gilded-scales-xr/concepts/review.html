@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>《金秤密牌 V2》概念原画 · Stage 2 导演审阅画廊</title>
+  <style>
+    :root {
+      --bg: #0c0a09;
+      --surface: #161311;
+      --surface-elevated: #1e1916;
+      --border: rgba(212, 168, 83, 0.24);
+      --border-strong: rgba(212, 168, 83, 0.52);
+      --gold: #e4be73;
+      --gold-dim: #a8874a;
+      --crimson: #b83333;
+      --emerald: #3da372;
+      --amber: #d98c36;
+      --text: #f3ede2;
+      --muted: #a69b8d;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background:
+        radial-gradient(1200px 600px at 50% -120px, rgba(212, 168, 83, 0.14), transparent 70%),
+        radial-gradient(900px 500px at 90% 20%, rgba(184, 51, 51, 0.08), transparent 70%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Segoe UI", sans-serif;
+      line-height: 1.6;
+      padding-bottom: 110px;
+    }
+
+    header.masthead {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 40px 28px 26px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 20px;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      color: var(--gold);
+      background: rgba(228, 190, 115, 0.08);
+    }
+
+    .badge.stage {
+      border-color: rgba(184, 51, 51, 0.65);
+      color: #f3a1a1;
+      background: rgba(184, 51, 51, 0.16);
+    }
+
+    h1 {
+      font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+      font-size: clamp(28px, 3.2vw, 40px);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: #f8e8c3;
+    }
+
+    .subtitle {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 14px;
+      max-width: 720px;
+    }
+
+    .summary-stats {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      min-width: 108px;
+      text-align: center;
+    }
+
+    .stat-box .num {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-box.approved .num { color: var(--emerald); }
+    .stat-box.revise .num { color: var(--amber); }
+    .stat-box.redo .num { color: #e26060; }
+
+    .stat-box .lbl {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    main {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 28px;
+    }
+
+    section.group {
+      margin-bottom: 48px;
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-head h2 {
+      font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+      font-size: 22px;
+      color: var(--gold);
+      letter-spacing: 0.04em;
+    }
+
+    .section-head p {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* Key Art Hero Card */
+    .hero-card {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .hero-media {
+      position: relative;
+      background: #090807;
+      cursor: zoom-in;
+      overflow: hidden;
+    }
+
+    .hero-media img {
+      display: block;
+      width: 100%;
+      max-height: 620px;
+      object-fit: cover;
+      transition: transform 0.35s ease;
+    }
+
+    .hero-media:hover img { transform: scale(1.015); }
+
+    .hero-body {
+      padding: 20px 24px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 20px;
+      align-items: center;
+    }
+
+    @media (max-width: 820px) {
+      .hero-body { grid-template-columns: 1fr; }
+    }
+
+    /* Grid for 14 3D prop sheets */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    .card[data-status="approved"] { border-color: rgba(61, 163, 114, 0.65); }
+    .card[data-status="revise"] { border-color: rgba(217, 140, 54, 0.72); }
+    .card[data-status="redo"] { border-color: rgba(226, 96, 96, 0.75); }
+
+    .thumb-wrap {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      background: #e2e2e2;
+      cursor: zoom-in;
+      overflow: hidden;
+    }
+
+    .thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.3s ease;
+    }
+
+    .thumb-wrap:hover img { transform: scale(1.035); }
+
+    .code-pill {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(12, 10, 9, 0.84);
+      backdrop-filter: blur(6px);
+      color: var(--gold);
+      border: 1px solid var(--border-strong);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+      letter-spacing: 0.06em;
+    }
+
+    .zoom-hint {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      background: rgba(12, 10, 9, 0.72);
+      color: #f0e6d2;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .thumb-wrap:hover .zoom-hint,
+    .hero-media:hover .zoom-hint { opacity: 1; }
+
+    .card-body {
+      padding: 16px 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .card-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #f6ead0;
+    }
+
+    .card-key {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--gold-dim);
+    }
+
+    .card-desc {
+      font-size: 13px;
+      color: #cbc0b2;
+    }
+
+    .tech-note {
+      font-size: 12px;
+      color: #d6c29d;
+      background: rgba(228, 190, 115, 0.07);
+      border-left: 2px solid var(--gold-dim);
+      padding: 6px 9px;
+      border-radius: 0 6px 6px 0;
+    }
+
+    .tech-note.warn {
+      color: #f0c38e;
+      background: rgba(217, 140, 54, 0.1);
+      border-left-color: var(--amber);
+    }
+
+    .review-controls {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(212, 168, 83, 0.18);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .status-btn {
+      background: var(--surface-elevated);
+      color: var(--muted);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 7px;
+      padding: 6px 4px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .status-btn:hover { color: var(--text); border-color: var(--border-strong); }
+
+    .status-btn.active[data-val="approved"] {
+      background: rgba(61, 163, 114, 0.22);
+      border-color: var(--emerald);
+      color: #8ee5b8;
+      font-weight: 600;
+    }
+
+    .status-btn.active[data-val="revise"] {
+      background: rgba(217, 140, 54, 0.22);
+      border-color: var(--amber);
+      color: #ffd099;
+      font-weight: 600;
+    }
+
+    .status-btn.active[data-val="redo"] {
+      background: rgba(184, 51, 51, 0.28);
+      border-color: #e26060;
+      color: #ffb0b0;
+      font-weight: 600;
+    }
+
+    .note-input {
+      width: 100%;
+      background: #100d0b;
+      border: 1px solid rgba(212, 168, 83, 0.2);
+      border-radius: 7px;
+      padding: 7px 10px;
+      color: var(--text);
+      font-size: 12px;
+      outline: none;
+    }
+
+    .note-input:focus { border-color: var(--gold); }
+
+    /* Sticky Bottom Action Bar */
+    .dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(14, 11, 10, 0.92);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border-strong);
+      padding: 12px 24px;
+      z-index: 40;
+    }
+
+    .dock-inner {
+      max-width: 1420px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .dock-hint {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .dock-hint strong { color: var(--gold); }
+
+    .dock-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .action-btn {
+      padding: 9px 16px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-elevated);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .action-btn:hover { background: #29221d; }
+
+    .action-btn.primary {
+      background: linear-gradient(135deg, #c99a45, #9a6d24);
+      border-color: #f0cf88;
+      color: #140f0a;
+    }
+
+    .action-btn.primary:hover { filter: brightness(1.08); }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 5, 4, 0.94);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+    }
+
+    .lightbox.open { display: flex; }
+
+    .lightbox-panel {
+      max-width: 1120px;
+      width: 100%;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .lightbox img {
+      max-width: 100%;
+      max-height: 76vh;
+      object-fit: contain;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85);
+    }
+
+    .lightbox-meta {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 18px;
+    }
+
+    .lb-nav {
+      position: fixed;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      background: rgba(22, 19, 17, 0.88);
+      color: var(--gold);
+      font-size: 22px;
+      cursor: pointer;
+    }
+
+    .lb-prev { left: 20px; }
+    .lb-next { right: 20px; }
+
+    .lb-close {
+      position: fixed;
+      top: 20px;
+      right: 24px;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      background: rgba(22, 19, 17, 0.9);
+      color: var(--text);
+      font-size: 20px;
+      cursor: pointer;
+    }
+
+    .toast {
+      position: fixed;
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      background: #1b2d23;
+      border: 1px solid var(--emerald);
+      color: #bff5d6;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 200;
+      transition: transform 0.25s ease;
+    }
+
+    .toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div>
+      <div class="badge-row">
+        <span class="badge">《金秤密牌 V2》Gilded Scales XR</span>
+        <span class="badge">Nano Banana / Gemini 3 概念设定集</span>
+        <span class="badge stage">Stage 2 导演审阅门禁 · 未启动混元 3D</span>
+      </div>
+      <h1>巴洛克炼金诡异仪式 · 15 件资产概念原画审阅</h1>
+      <p class="subtitle">
+        点击任意图片可全屏放大检查细节（支持 ← / → 方向键翻页、ESC 退出）。所有 14 件单品均已按混元 3D 最佳棚拍灰底、闭合实心拓扑标准绘制；请标记「通过 / 微调 / 重画」并复制反馈，确认后立即进入 Stage 3 混元 3D 直出与精密拆件装配。
+      </p>
+    </div>
+    <div class="summary-stats">
+      <div class="stat-box"><div class="num" id="stat-total">15</div><div class="lbl">概念图总计</div></div>
+      <div class="stat-box approved"><div class="num" id="stat-approved">0</div><div class="lbl">已通过 ✓</div></div>
+      <div class="stat-box revise"><div class="num" id="stat-revise">0</div><div class="lbl">需微调 ✎</div></div>
+      <div class="stat-box redo"><div class="num" id="stat-redo">0</div><div class="lbl">需重画 ↺</div></div>
+    </div>
+  </header>
+
+  <main id="gallery-root"></main>
+
+  <div class="dock">
+    <div class="dock-inner">
+      <div class="dock-hint">
+        状态自动保存在本机浏览器。点 <strong>一键全部标为通过</strong> 或逐张批注后，点击右侧按钮复制审阅结论粘贴回对话即可。
+      </div>
+      <div class="dock-actions">
+        <button class="action-btn" id="btn-approve-all">一键全部标为通过 ✓</button>
+        <button class="action-btn" id="btn-reset">清空标记</button>
+        <button class="action-btn primary" id="btn-copy">复制导演审阅清单</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+    <button class="lb-close" id="lb-close" title="关闭 (ESC)">✕</button>
+    <button class="lb-nav lb-prev" id="lb-prev" title="上一张 (←)">‹</button>
+    <button class="lb-nav lb-next" id="lb-next" title="下一张 (→)">›</button>
+    <div class="lightbox-panel">
+      <img id="lb-img" src="" alt="" />
+      <div class="lightbox-meta">
+        <div>
+          <strong id="lb-title" style="color: var(--gold); font-size: 16px;"></strong>
+          <div id="lb-desc" style="color: var(--muted); font-size: 13px; margin-top: 2px;"></div>
+        </div>
+        <div id="lb-index" style="color: var(--gold-dim); font-family: monospace; font-size: 13px; white-space: nowrap;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">已复制导演审阅清单到剪贴板</div>
+
+  <script>
+    const GROUPS = [
+      {
+        id: 'key-art',
+        title: '一、全桌氛围主视觉 Key Art（整体风格锚点）',
+        desc: '锚定《金秤密牌 V2》暗黑巴洛克炼金祭坛的材质统一感、灯光氛围、黑曜石盘面与金属色温（不直接输入混元 3D，作为全组风格标尺）。',
+        layout: 'hero',
+        items: [
+          {
+            code: '00',
+            key: 'scene_key_art',
+            name: '全桌炼金仪式氛围主视觉',
+            file: './00_scene_key_art.jpg',
+            desc: '巴洛克黑曜石刻纹祭坛全貌：中央镀金双盘天平、后方悬浮发条占星面具、右缘巴洛克手铃/血珀/幽火焚牌铜盆、两侧六座炼金圣物与前景塔罗卡牌。',
+            note: '风格基准：用于统一全部 14 件 3D 资产的做旧古青铜金、黑曜石、象牙骨与猩红/幽青冷暖光比。',
+            warn: false
+          }
+        ]
+      },
+      {
+        id: 'heroes',
+        title: '二、四大核心主角与互动机关（重点精修区 · 01–04）',
+        desc: '玩家目光最聚焦的四件大型主体资产，包含你点名重点升级的手铃，以及需要拆出运动关节的天平与追踪眼球面具。',
+        layout: 'grid',
+        items: [
+          {
+            code: '01',
+            key: 'alchemy_bell',
+            name: '巴洛克手铃（敲响结算触发器）',
+            file: './01_alchemy_bell.jpg',
+            desc: '黑曜石嵌金符文底座 + 满工卷草浮雕古青铜钟身 + 冠顶镂空炼金环柄，彻底取代旧版简单几何体手铃。',
+            note: '混元 3D 适配极佳：闭合厚实结构，Stage 4 保留整体敲击弹跳动效与钟舌音效联动。',
+            warn: false
+          },
+          {
+            code: '02',
+            key: 'arbiter_mask',
+            name: '发条占星面具（裁决者 Boss · 实时注视玩家）',
+            file: './02_arbiter_mask.jpg',
+            desc: '暗银裂瓷与古金镶嵌的诡异威尼斯祭司面具，背后实体连接双层黄铜占星光环与黄道刻度。',
+            note: 'Stage 3 关节拆分：在 Blender 分离左/右发光眼球与外/内星环，恢复 V2 实时眼球追踪与双环反转！',
+            warn: true
+          },
+          {
+            code: '03',
+            key: 'brass_scales',
+            name: '巴洛克青铜天平（核心数值称量机构）',
+            file: './03_brass_scales.jpg',
+            desc: '三爪雕花基座、立柱涡卷、拱形炼金横梁与三股刚性雕花铜杆悬吊的镀金托盘（避免细链条在 3D 生成中断裂）。',
+            note: 'Stage 3 关节拆分：按立柱底座 / 可旋转横梁 / 左托盘 / 右托盘拆为 4 个子网格，保证左右倾角物理完全精准。',
+            warn: true
+          },
+          {
+            code: '04',
+            key: 'brazier_urn',
+            name: '幽火焚牌铜盆（弃牌/焚毁献祭炉）',
+            file: './04_brazier_urn.jpg',
+            desc: '四兽爪青铜三脚祭盆，浮雕骷髅与卷草炉身，中央升起一簇实心雕刻蓝绿幽火晶焰。',
+            note: '混元 3D 适配极佳：Stage 4 可在晶焰层叠加脉冲自发光（emissive）与程序火星粒子，兼顾雕工与动态感。',
+            warn: false
+          }
+        ]
+      },
+      {
+        id: 'weights',
+        title: '三、砝码、血珀豪赌与诅咒机关（高频交互件 · 05–07 & 14）',
+        desc: '直接放在天平盘上或桌缘参与核心数值博弈的高辨识度道具。',
+        layout: 'grid',
+        items: [
+          {
+            code: '05',
+            key: 'obsidian_target',
+            name: '镇秤黑曜大秤砣（盲注目标重量）',
+            file: './05_obsidian_target.jpg',
+            desc: '六棱锥黑曜石配锻铁铆钉顶底箍、暗红阴刻炼金法阵与裂纹、顶部粗壮锻铁提环。',
+            note: '诚实预判：顶部小套环与主扣环混元 3D 生成时可能轻微粘连为一体，作为秤砣装饰丝毫不影响观感与功能。',
+            warn: false
+          },
+          {
+            code: '06',
+            key: 'blood_amber',
+            name: '猩红血珀豪赌器（风险翻倍血契）',
+            file: './06_blood_amber.jpg',
+            desc: '哥特尖刺黄金爪镶底座托举一颗饱满血红琥珀晶石，内部隐约封存脉络与异界气息。',
+            note: '混元 3D 适配极佳：Stage 4 给血珀本体叠加暗红自发光呼吸脉动，在 VITURE OLED 上极具诡异压迫感。',
+            warn: false
+          },
+          {
+            code: '07',
+            key: 'gold_weight',
+            name: '24K 黄金砝码（筹码点数具象物）',
+            file: './07_gold_weight.jpg',
+            desc: '沉甸甸的八角阶梯锻造 24K 金块，四周满刻神秘炼金符号与顶部球形提钮。',
+            note: '混元 3D 适配极佳：实心块面干净利落，适合轻量化实例化复用，高光金属反射极强。',
+            warn: false
+          },
+          {
+            code: '14',
+            key: 'curse_chain',
+            name: 'Ante 2 玄铁锁链（封槽诅咒锁扣）',
+            file: './14_curse_chain.jpg',
+            desc: '厚重冷锻玄铁粗链环绕一枚刻有暗红封印符文的铁枷，用于 Ante 2 物理锁死圣物/卡牌槽位。',
+            note: '混元 3D 适配极佳：链环粗壮闭合，Stage 4 可在解锁破碎瞬间触发缩放震碎与火花飞溅动画。',
+            warn: false
+          }
+        ]
+      },
+      {
+        id: 'relics',
+        title: '四、六座 3D 炼金圣物雕像（Joker 小丑牌流派构筑 · 08–13）',
+        desc: '陈列在祭坛两侧的 6 件高辨识度博物馆级圣物，对应不同倍率/筹码/焚牌流派。',
+        layout: 'grid',
+        items: [
+          {
+            code: '08',
+            key: 'relic_hourglass',
+            name: '圣物 #1 · 炼金沙漏',
+            file: './08_relic_hourglass.jpg',
+            desc: '巴洛克立柱青铜框架、日月星徽底座，透明腔体内倾泻流金砂砾。',
+            note: '诚实预判：混元 3D 会把玻璃腔体烘焙为实心高光贴图；若需通透玻璃感，Stage 3 后可在 Blender 局部替换为透射玻璃球。',
+            warn: true
+          },
+          {
+            code: '09',
+            key: 'relic_astrolabe',
+            name: '圣物 #2 · 太阳星盘',
+            file: './09_relic_astrolabe.jpg',
+            desc: '多层嵌套刻度青铜浑天仪环、中央立体太阳徽记与雕花圆座。',
+            note: '混元 3D 适配极佳：外环与底座牢固衔接，Stage 4 可让整件圣物激活时触发微光脉冲与轻旋。',
+            warn: false
+          },
+          {
+            code: '10',
+            key: 'relic_flask',
+            name: '圣物 #3 · 水银以太烧瓶',
+            file: './10_relic_flask.jpg',
+            desc: '四兽爪青铜座与镂空雕花束带笼，托起盈满幽蓝灵液的泪滴烧瓶与八角铜塞。',
+            note: '诚实预判：同沙漏，混元 3D 会烘焙出蓝宝石琉璃质感；若希望内部液体通透折射，Stage 3 后可做玻璃材质替换增强。',
+            warn: true
+          },
+          {
+            code: '11',
+            key: 'relic_raven',
+            name: '圣物 #4 · 镀金鸦骨',
+            file: './11_relic_raven.jpg',
+            desc: '做旧象牙鸦骨雕刻炼金纹路、顶戴微雕金冠、眼窝嵌琢面紫水晶、嘴喙覆满巴洛克金套，立于青铜圣座。',
+            note: '技术提示：眼下细颧弓桥与头顶小王冠锯齿较纤细，Stage 3 减面时将对该区域做保护权重避免塌陷。',
+            warn: true
+          },
+          {
+            code: '12',
+            key: 'relic_prism',
+            name: '圣物 #5 · 黑曜棱镜',
+            file: './12_relic_prism.jpg',
+            desc: '六棱镜面黑曜方尖碑、镀金尖帽、中轴嵌入长条紫水晶柱、斜向青铜环以实心铆接支架与碑身牢牢相连。',
+            note: '混元 3D 教科书级结构：铆接支架杜绝悬空拓扑错误，紫晶中轴将在 Stage 4 赋予高光自发光脉冲。',
+            warn: false
+          },
+          {
+            code: '13',
+            key: 'relic_chalice',
+            name: '圣物 #6 · 猩红哲人圣杯',
+            file: './13_relic_chalice.jpg',
+            desc: '六瓣巴洛克卷草杯足、双蛇缠绕杯柱、日月星盘浮雕杯壁与满杯深红灵液液面。',
+            note: '混元 3D 适配极佳：全对称连通雕塑，深浅浮雕层次极利于生成高精细度法线贴图。',
+            warn: false
+          }
+        ]
+      }
+    ];
+
+    const FLAT_ITEMS = GROUPS.flatMap(g => g.items);
+    const STORAGE_KEY = 'gilded_scales_v2_concept_review_v1';
+    let state = {};
+    try {
+      state = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    } catch { state = {}; }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      updateStats();
+    }
+
+    function getItemState(code) {
+      return state[code] || { status: '', note: '' };
+    }
+
+    function setItemStatus(code, val) {
+      const cur = getItemState(code);
+      const next = cur.status === val ? '' : val;
+      state[code] = { ...cur, status: next };
+      saveState();
+      syncCardUI(code);
+    }
+
+    function setItemNote(code, text) {
+      const cur = getItemState(code);
+      state[code] = { ...cur, note: text };
+      saveState();
+    }
+
+    function syncCardUI(code) {
+      const el = document.querySelector(`[data-card="${code}"]`);
+      if (!el) return;
+      const st = getItemState(code);
+      el.setAttribute('data-status', st.status || '');
+      el.querySelectorAll('.status-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.val === st.status);
+      });
+      const inp = el.querySelector('.note-input');
+      if (inp && inp.value !== (st.note || '')) inp.value = st.note || '';
+    }
+
+    function updateStats() {
+      let approved = 0, revise = 0, redo = 0;
+      for (const item of FLAT_ITEMS) {
+        const st = getItemState(item.code).status;
+        if (st === 'approved') approved++;
+        else if (st === 'revise') revise++;
+        else if (st === 'redo') redo++;
+      }
+      document.getElementById('stat-total').textContent = FLAT_ITEMS.length;
+      document.getElementById('stat-approved').textContent = approved;
+      document.getElementById('stat-revise').textContent = revise;
+      document.getElementById('stat-redo').textContent = redo;
+    }
+
+    function renderControls(item) {
+      const st = getItemState(item.code);
+      return `
+        <div class="review-controls">
+          <div class="btn-row">
+            <button class="status-btn ${st.status === 'approved' ? 'active' : ''}" data-val="approved" onclick="setItemStatus('${item.code}','approved')">通过 ✓</button>
+            <button class="status-btn ${st.status === 'revise' ? 'active' : ''}" data-val="revise" onclick="setItemStatus('${item.code}','revise')">微调 ✎</button>
+            <button class="status-btn ${st.status === 'redo' ? 'active' : ''}" data-val="redo" onclick="setItemStatus('${item.code}','redo')">重画 ↺</button>
+          </div>
+          <input class="note-input" type="text" placeholder="可选批注：如造型/配色/比例修改意见..." value="${(st.note || '').replace(/"/g, '&quot;')}" oninput="setItemNote('${item.code}', this.value)" />
+        </div>
+      `;
+    }
+
+    function render() {
+      const root = document.getElementById('gallery-root');
+      root.innerHTML = GROUPS.map(group => {
+        if (group.layout === 'hero') {
+          const item = group.items[0];
+          const idx = FLAT_ITEMS.findIndex(x => x.code === item.code);
+          const st = getItemState(item.code);
+          return `
+            <section class="group">
+              <div class="section-head">
+                <h2>${group.title}</h2>
+                <p>${group.desc}</p>
+              </div>
+              <article class="hero-card" data-card="${item.code}" data-status="${st.status || ''}">
+                <div class="hero-media" onclick="openLightbox(${idx})">
+                  <img src="${item.file}" alt="${item.name}" loading="eager" />
+                  <span class="code-pill">#${item.code} · KEY ART</span>
+                  <span class="zoom-hint">点击全屏查看大图</span>
+                </div>
+                <div class="hero-body">
+                  <div>
+                    <div class="card-title-row">
+                      <span class="card-title">${item.name}</span>
+                      <span class="card-key">${item.key}</span>
+                    </div>
+                    <p class="card-desc" style="margin-top:6px;">${item.desc}</p>
+                    <div class="tech-note" style="margin-top:10px;">${item.note}</div>
+                  </div>
+                  <div style="min-width: 280px;">
+                    ${renderControls(item)}
+                  </div>
+                </div>
+              </article>
+            </section>
+          `;
+        }
+
+        const cards = group.items.map(item => {
+          const idx = FLAT_ITEMS.findIndex(x => x.code === item.code);
+          const st = getItemState(item.code);
+          return `
+            <article class="card" data-card="${item.code}" data-status="${st.status || ''}">
+              <div class="thumb-wrap" onclick="openLightbox(${idx})">
+                <img src="${item.file}" alt="${item.name}" loading="lazy" />
+                <span class="code-pill">#${item.code}</span>
+                <span class="zoom-hint">放大查看</span>
+              </div>
+              <div class="card-body">
+                <div class="card-title-row">
+                  <span class="card-title">${item.name}</span>
+                  <span class="card-key">${item.key}</span>
+                </div>
+                <p class="card-desc">${item.desc}</p>
+                <div class="tech-note ${item.warn ? 'warn' : ''}">${item.note}</div>
+                ${renderControls(item)}
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        return `
+          <section class="group">
+            <div class="section-head">
+              <h2>${group.title}</h2>
+              <p>${group.desc}</p>
+            </div>
+            <div class="grid">${cards}</div>
+          </section>
+        `;
+      }).join('');
+      updateStats();
+    }
+
+    /* Lightbox */
+    let currentIdx = 0;
+    const lb = document.getElementById('lightbox');
+
+    function openLightbox(idx) {
+      currentIdx = (idx + FLAT_ITEMS.length) % FLAT_ITEMS.length;
+      const item = FLAT_ITEMS[currentIdx];
+      document.getElementById('lb-img').src = item.file;
+      document.getElementById('lb-title').textContent = `#${item.code} ${item.name} (${item.key})`;
+      document.getElementById('lb-desc').textContent = `${item.desc}  ｜  ${item.note}`;
+      document.getElementById('lb-index').textContent = `${currentIdx + 1} / ${FLAT_ITEMS.length}`;
+      lb.classList.add('open');
+    }
+
+    function closeLightbox() { lb.classList.remove('open'); }
+
+    document.getElementById('lb-close').onclick = closeLightbox;
+    document.getElementById('lb-prev').onclick = () => openLightbox(currentIdx - 1);
+    document.getElementById('lb-next').onclick = () => openLightbox(currentIdx + 1);
+    lb.addEventListener('click', (e) => { if (e.target === lb) closeLightbox(); });
+    document.addEventListener('keydown', (e) => {
+      if (!lb.classList.contains('open')) return;
+      if (e.key === 'Escape') closeLightbox();
+      if (e.key === 'ArrowLeft') openLightbox(currentIdx - 1);
+      if (e.key === 'ArrowRight') openLightbox(currentIdx + 1);
+    });
+
+    /* Dock Actions */
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2400);
+    }
+
+    document.getElementById('btn-approve-all').onclick = () => {
+      for (const item of FLAT_ITEMS) {
+        const cur = getItemState(item.code);
+        state[item.code] = { ...cur, status: 'approved' };
+        syncCardUI(item.code);
+      }
+      saveState();
+      showToast('已将全部 15 张概念图标为「通过 ✓」');
+    };
+
+    document.getElementById('btn-reset').onclick = () => {
+      state = {};
+      saveState();
+      for (const item of FLAT_ITEMS) syncCardUI(item.code);
+      showToast('已清空全部审阅标记');
+    };
+
+    document.getElementById('btn-copy').onclick = async () => {
+      const labelMap = { approved: '通过', revise: '微调', redo: '重画', '': '未表态' };
+      const lines = ['【《金秤密牌 V2》概念原画审阅结论】'];
+      const approvedList = [];
+      const feedbackList = [];
+      for (const item of FLAT_ITEMS) {
+        const st = getItemState(item.code);
+        if (st.status === 'approved' && !st.note.trim()) {
+          approvedList.push(`#${item.code}`);
+        } else if (st.status || st.note.trim()) {
+          feedbackList.push(`- #${item.code} ${item.name} [${labelMap[st.status || '']}]：${st.note.trim() || '（无文字批注）'}`);
+        }
+      }
+      if (approvedList.length) lines.push(`直接通过（${approvedList.length}张）：${approvedList.join(', ')}`);
+      if (feedbackList.length) {
+        lines.push('需处理/带批注项：');
+        lines.push(...feedbackList);
+      }
+      if (!approvedList.length && !feedbackList.length) {
+        lines.push('全部 15 张概念图均已过目，确认通过，可以进入 Stage 3 混元 3D 资产生成！');
+      }
+      const text = lines.join('\n');
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('审阅结论已复制，直接粘贴回对话发送即可！');
+      } catch {
+        prompt('请复制以下审阅结论：', text);
+      }
+    };
+
+    render();
+  </script>
+</body>
+</html>

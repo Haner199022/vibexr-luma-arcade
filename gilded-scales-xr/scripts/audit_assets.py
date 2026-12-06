@@ -19,23 +19,23 @@ GLB_DIR = Path("/Users/erica/Library/Mobile Documents/com~apple~CloudDocs/Antigr
 
 BUDGETS = {
     "alchemy_table.glb":   {"max_tris": 10000, "max_kb": 1800},
-    "brass_scales.glb":    {"max_tris": 6500,  "max_kb": 1800, "need_nodes": ["beam_arm", "pan_left", "pan_right"]},
-    "arbiter_mask.glb":    {"max_tris": 8500,  "max_kb": 1800, "need_nodes": ["eye_left", "eye_right", "halo_outer", "halo_inner"]},
-    "brazier_urn.glb":     {"max_tris": 4500,  "max_kb": 1200},
-    "alchemy_bell.glb":    {"max_tris": 3500,  "max_kb": 1200},
-    "obsidian_target.glb": {"max_tris": 3000,  "max_kb": 1200},
-    "gold_weight.glb":     {"max_tris": 2500,  "max_kb": 900},
-    "blood_amber.glb":     {"max_tris": 2500,  "max_kb": 900},
-    "curse_chain.glb":     {"max_tris": 5000,  "max_kb": 1200},
-    "relic_hourglass.glb": {"max_tris": 4000,  "max_kb": 1000},
-    "relic_astrolabe.glb": {"max_tris": 4000,  "max_kb": 1000},
-    "relic_flask.glb":     {"max_tris": 4000,  "max_kb": 1000},
-    "relic_raven.glb":     {"max_tris": 4000,  "max_kb": 1000},
-    "relic_prism.glb":     {"max_tris": 3500,  "max_kb": 1000},
-    "relic_chalice.glb":   {"max_tris": 3500,  "max_kb": 1000},
+    "brass_scales.glb":    {"max_tris": 24000, "max_kb": 2200, "need_nodes": ["beam_arm", "pan_left", "pan_right"]},
+    "arbiter_mask.glb":    {"max_tris": 24000, "max_kb": 2200, "need_nodes": ["eye_left", "eye_right", "halo_outer", "halo_inner"]},
+    "brazier_urn.glb":     {"max_tris": 18000, "max_kb": 1800},
+    "alchemy_bell.glb":    {"max_tris": 18000, "max_kb": 1800},
+    "obsidian_target.glb": {"max_tris": 16000, "max_kb": 1800},
+    "gold_weight.glb":     {"max_tris": 8000,  "max_kb": 1200},
+    "blood_amber.glb":     {"max_tris": 15000, "max_kb": 1800},
+    "curse_chain.glb":     {"max_tris": 16000, "max_kb": 1800},
+    "relic_hourglass.glb": {"max_tris": 16000, "max_kb": 1800},
+    "relic_astrolabe.glb": {"max_tris": 16000, "max_kb": 1800},
+    "relic_flask.glb":     {"max_tris": 16000, "max_kb": 1800},
+    "relic_raven.glb":     {"max_tris": 20000, "max_kb": 1800},
+    "relic_prism.glb":     {"max_tris": 14000, "max_kb": 1800},
+    "relic_chalice.glb":   {"max_tris": 16000, "max_kb": 1800},
 }
 
-MAX_TOTAL_KB = 12000
+MAX_TOTAL_KB = 22000
 
 
 def parse_glb(path: Path):

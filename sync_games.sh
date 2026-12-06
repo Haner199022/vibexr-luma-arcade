@@ -26,6 +26,9 @@ for g in "${GAMES[@]}"; do
     --exclude="__pycache__" \
     --exclude="*.pyc" \
     --exclude="*.blend*" \
+    --exclude="assets/hunyuan_raw" \
+    --exclude="assets/glb_v2_backup" \
+    --exclude="test-artifacts/hunyuan_qa" \
     "$PARENT_DIR/$g/" "$SCRIPT_DIR/$g/"
   echo "Synced $g"
 done
